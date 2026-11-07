@@ -4,7 +4,10 @@
 // depends on the word and often on where it came from (makan ماکن, kata کات,
 // besar بسر). So each word goes through three steps, most reliable first:
 //
-//   1. dictionary  the word's published spelling, from public/data/rumi-jawi.txt
+//   1. dictionary  the word's published spelling, from public/data/rumi-jawi.txt, which is
+//                  built on the Rumi-Jawi word list by Mohd Zamri Murah, Michael Wayne Goodman and
+//                  Faizah Binte Zakaria
+//                  (https://github.com/goodmami/rumi-jawi)
 //   2. derived     a dictionary word plus regular affixes (bukuku, disantuni)
 //   3. spelled     the Jawi spelling rules, for names and words nothing else knows
 //

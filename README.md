@@ -120,6 +120,10 @@ Step 4 is required. Each route is served as its own prerendered HTML file, with 
 
 Open an issue with what went wrong, the steps to reproduce it, what you expected, your browser and device, and a screenshot if it helps.
 
+## Credits
+
+The Jawi Translator's dictionary is built on the [Rumi-Jawi word list](https://github.com/goodmami/rumi-jawi), compiled and expanded by Mohd Zamri Murah, with corrections by Michael Wayne Goodman and Faizah Binte Zakaria. `scripts/build-jawi-dictionary.ts` lists every change made to it for this project. Its Jawi text is set in [Noto Naskh Arabic](https://github.com/notofonts/arabic) (SIL Open Font License).
+
 ## License
 
-MIT.
+MIT, except for third-party material. The MIT license doesn't cover `public/data/rumi-jawi.txt`: the word list it's built on is described by its authors as free to use, with a license still to be decided.

@@ -276,6 +276,12 @@ export default function JawiTranslatorPage() {
                 </CardContent>
               </Card>
             </div>
+
+            <p className="text-xs text-muted-foreground">
+              Spellings come from the{' '}
+              <a href="https://github.com/goodmami/rumi-jawi" target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-2 transition-colors duration-quick hover:decoration-foreground">Rumi-Jawi word list</a>
+              {' '}by Mohd Zamri Murah, Michael Wayne Goodman and Faizah Binte Zakaria, with corrections made for this tool.
+            </p>
           </div>
         </div>
         <ToolMethodology />

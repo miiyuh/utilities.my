@@ -1,6 +1,8 @@
 // Builds public/data/rumi-jawi.txt, the Jawi Translator's dictionary, from the
-// goodmami/rumi-jawi word list plus the corrections below. The output is
-// committed, so this only needs to run when the list or the corrections change:
+// Rumi-Jawi word list (https://github.com/goodmami/rumi-jawi) plus the corrections
+// below. The list was compiled and expanded by Mohd Zamri Murah, with corrections
+// by Michael Wayne Goodman and Faizah Binte Zakaria. The output is committed, so
+// this only needs to run when the list or the corrections change:
 //
 //   bun run scripts/build-jawi-dictionary.ts
 //
