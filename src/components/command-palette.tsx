@@ -41,6 +41,7 @@ const KEYWORDS: Record<string, string[]> = {
   '/sorter': ['sort', 'alphabetical', 'shuffle', 'dedupe', 'list'],
   '/spin-the-wheel': ['random', 'picker', 'decide', 'raffle', 'roulette'],
   '/morse-code-generator': ['morse', 'sos', 'dots', 'dashes', 'translate'],
+  '/jawi-translator': ['jawi', 'rumi', 'tulisan jawi', 'malay', 'melayu', 'arabic script', 'transliterate', 'tukar', 'converter'],
   '/percentage-calculator': ['percent', 'discount', 'tip', 'increase', 'decrease'],
   '/foot-size-converter': ['shoe', 'size', 'us', 'uk', 'eu'],
   '/palang-ic': ['mykad', 'ic', 'watermark', 'identity card', 'pdf'],

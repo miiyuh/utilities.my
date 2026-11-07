@@ -29,6 +29,7 @@ const TOOL_ORDER = [
   'Unix Timestamp Converter',
   'Percentage Calculator',
   'Foot Size Converter',
+  'Jawi Translator',
 ]
 
 const sortedTools = tools

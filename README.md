@@ -11,6 +11,7 @@ Small browser tools for everyday jobs: converting images, units and time zones, 
 - **Text Statistics**: character, word and paragraph counts, and reading time
 - **Sorter**: sort, tidy or split a list, with undo
 - **Morse Code Generator**: text to Morse and back, with sound and light
+- **Jawi Translator**: Malay in Rumi to Jawi, using each word's dictionary spelling, with a choice where a word has more than one and a mark on any word worth checking
 
 **Writing and web**
 - **Markdown Previewer**: write Markdown and see the result as you type
@@ -63,6 +64,7 @@ JPEG XL files can also be opened as input, along with BMP and ICO (and TIFF in S
 - Radix UI and Base UI components, with Phosphor icons
 - next-themes for the dark and light themes
 - Libraries used by individual tools: date-fns and @date-fns/tz (dates and time zones), marked and DOMPurify (Markdown), qrcode.react (QR codes), exifr (image metadata), jSquash and gifenc (AVIF, JPEG XL and GIF encoding), pdf-lib and JSZip (PDF and ZIP export), d3-geo and world-atlas (the world clock globe), dnd-kit (drag and drop)
+- Data used by individual tools: the [Rumi-Jawi word list](https://github.com/goodmami/rumi-jawi) by Mohd Zamri Murah, Michael Wayne Goodman and Faizah Binte Zakaria, corrected by `scripts/build-jawi-dictionary.ts`, for the Jawi Translator
 - oxlint for linting, Husky and commitlint for commit checks, semantic-release for versioning
 
 ## Running it locally

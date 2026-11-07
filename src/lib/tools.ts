@@ -1,7 +1,7 @@
 // src/lib/tools.ts
 import type { Icon } from '@phosphor-icons/react';
 import {
-  PersonSimpleWalk, TextAa, Palette, Ruler, House,
+  PersonSimpleWalk, TextAa, Palette, Ruler, House, Translate,
   Article, QrCode, Timer, Globe, Calendar, ChartBar, SortAscending, Disc, Pulse, Image, Lightning, Clock, Percent, IdentificationCard, AppWindow
 } from '@phosphor-icons/react';
 
@@ -29,6 +29,7 @@ export const tools: Tool[] = [
   { name: "Sorter", path: "/sorter", icon: SortAscending, description: "Sort, tidy or split any list, and undo any step." },
   { name: "Spin the Wheel", path: "/spin-the-wheel", icon: Disc, description: "Can't decide? Let the wheel pick for you." },
   { name: "Morse Code Generator", path: "/morse-code-generator", icon: Lightning, description: "Turn messages into dots and dashes, with sound and light." },
+  { name: "Jawi Translator", path: "/jawi-translator", icon: Translate, description: "Write Malay in Jawi, with each word spelled the way the dictionary has it." },
   { name: "Percentage Calculator", path: "/percentage-calculator", icon: Percent, description: "Discounts, tips and changes in percent, worked out for you." },
   { name: "Foot Size Converter", path: "/foot-size-converter", icon: PersonSimpleWalk, description: "Find your shoe size from a size you know or your foot length." },
   { name: "Favicon Generator", path: "/favicon-generator", icon: AppWindow, description: "Turn a letter, emoji or image into every icon your site needs." },

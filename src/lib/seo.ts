@@ -173,6 +173,15 @@ export const routes: RouteSeo[] = [
     priority: 0.8,
   },
   {
+    path: '/jawi-translator',
+    title: 'Rumi to Jawi Translator: Tulisan Jawi Online | utilities.my',
+    h1: 'Jawi Translator',
+    description:
+      'Write Malay in Jawi using each word’s dictionary spelling, not letter swaps. Choose between spellings, see which words to check, and copy the result.',
+    kind: 'tool',
+    priority: 0.8,
+  },
+  {
     path: '/percentage-calculator',
     title: 'Percentage Calculator: Change, Tips and Discounts | utilities.my',
     h1: 'Percentage Calculator',

@@ -24,6 +24,7 @@ const TextStatistics = lazy(() => import('./pages/text-statistics'))
 const Sorter = lazy(() => import('./pages/sorter'))
 const SpinTheWheel = lazy(() => import('./pages/spin-the-wheel'))
 const MorseCodeGenerator = lazy(() => import('./pages/morse-code-generator'))
+const JawiTranslator = lazy(() => import('./pages/jawi-translator'))
 const PercentageCalculator = lazy(() => import('./pages/percentage-calculator'))
 const FootSizeConverter = lazy(() => import('./pages/footsize-converter'))
 const PalangIc = lazy(() => import('./pages/palang-ic'))
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/sorter" element={<Sorter />} />
           <Route path="/spin-the-wheel" element={<SpinTheWheel />} />
           <Route path="/morse-code-generator" element={<MorseCodeGenerator />} />
+          <Route path="/jawi-translator" element={<JawiTranslator />} />
           <Route path="/percentage-calculator" element={<PercentageCalculator />} />
           <Route path="/foot-size-converter" element={<FootSizeConverter />} />
           <Route path="/palang-ic" element={<PalangIc />} />
