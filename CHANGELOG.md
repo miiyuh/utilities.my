@@ -1,3 +1,10 @@
+## [5.6.2](https://github.com/miiyuh/utilities.my/compare/v5.6.1...v5.6.2) (2026-12-19)
+
+### Bug Fixes
+
+* **twitter:** fall back to FxTwitter when Twitter refuses the server ([866d4a2](https://github.com/miiyuh/utilities.my/commit/866d4a2c9f55861f4c30bbd3fa4bc931a9fdf31e))
+* **twitter:** keep FxTwitter photo previews working ([dcd9131](https://github.com/miiyuh/utilities.my/commit/dcd9131d345d095e41744e91a3841e7b75155a40))
+
 ## [5.6.1](https://github.com/miiyuh/utilities.my/compare/v5.6.0...v5.6.1) (2026-11-13)
 
 ### Bug Fixes
