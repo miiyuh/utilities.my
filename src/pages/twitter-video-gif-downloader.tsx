@@ -701,7 +701,7 @@ export default function TwitterVideoGifDownloaderPage() {
                 <p id="post-link-note" className="flex items-start gap-2 text-xs text-muted-foreground">
                   <ShieldCheck className="mt-px h-4 w-4 shrink-0" aria-hidden />
                   <span>
-                    Paste a link from twitter.com or x.com and it opens straight away. Works with public tweets. To read the tweet, this tool asks Twitter through our server, which keeps nothing.
+                    Paste a link from twitter.com or x.com and it opens straight away. Works with public tweets. To read the tweet, this tool asks Twitter (or FxTwitter when Twitter won’t answer) through our server, which keeps nothing.
                     Files then come straight from Twitter to your device, and GIFs are made on it. <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy</Link>
                   </span>
                 </p>

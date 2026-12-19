@@ -52,7 +52,7 @@ Each of these handles that information under its own privacy policy.
 
 Twitter (now X) lets only its own pages read a tweet's details from a browser, so this one tool needs help from a server:
 
-- **The tweet's number** from the link you paste goes to a small function on our host, Vercel, which asks **Twitter** for that tweet and passes back its media links. The function stores nothing and keeps no log of which tweets are looked up. Vercel may briefly cache the answer for a public tweet so Twitter isn't asked again, and like any request, Vercel can see your IP address.
+- **The tweet's number** from the link you paste goes to a small function on our host, Vercel, which asks **Twitter** for that tweet and passes back its media links. When Twitter refuses to answer our server, as it now often does, the function asks **FxTwitter** (api.fxtwitter.com), a public service that reads tweets for link previews, instead. Either way it sends only the tweet's number, never your IP address or the rest of the link. The function stores nothing and keeps no log of which tweets are looked up. Vercel may briefly cache the answer for a public tweet so Twitter isn't asked again, and like any request, Vercel can see your IP address.
 - **The videos and photos** then download straight from Twitter's servers (video.twimg.com and pbs.twimg.com) to your browser, so Twitter sees your IP address, as it would if you watched the tweet on Twitter.
 - **GIFs you make** are made on your device and never uploaded.
 

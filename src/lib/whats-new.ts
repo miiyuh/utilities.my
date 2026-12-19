@@ -16,6 +16,14 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-twitter-lookups-again',
+    date: '2026-12-19',
+    title: 'Twitter links open again',
+    items: [
+      'The Twitter downloader said “Twitter didn’t answer” for every link, because Twitter stopped answering our server. When that happens it now asks FxTwitter, a public tweet reader, instead. Only the tweet’s number goes there, and the privacy page now says so.',
+    ],
+  },
+  {
     id: '2026-11-quieter-tools',
     date: '2026-11-14',
     title: 'A quieter toolbox',
