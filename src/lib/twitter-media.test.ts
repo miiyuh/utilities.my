@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { mediaFilename, parsePostId, variantExtension, variantLabel } from './twitter-media'
-import { GET, originalPhoto, syndicationToken, toPost } from '../../api/twitter-post'
+import { GET, fromFxTweet, originalPhoto, syndicationToken, toPost } from '../../api/twitter-post'
 import { frameDelay } from './media-files'
 
 describe('parsePostId', () => {
@@ -100,6 +100,53 @@ describe('api/twitter-post', () => {
   })
 })
 
+test('FxTwitter videos and quotes read like Twitter’s own', () => {
+  const post = toPost(
+    fromFxTweet({
+      id: '1',
+      author: { screen_name: 'a' },
+      quote: {
+        id: '2',
+        author: { screen_name: 'q' },
+        media: {
+          all: [
+            {
+              type: 'video',
+              thumbnail_url: 'https://pbs.twimg.com/t.jpg',
+              width: 1920,
+              height: 1080,
+              duration: 9.3,
+              variants: [
+                { content_type: 'application/x-mpegURL', url: 'https://video.twimg.com/a/pl/x.m3u8', bitrate: 0 },
+                { content_type: 'video/mp4', url: 'https://video.twimg.com/a/vid/1920x1080/x.mp4', bitrate: 10 },
+              ],
+            },
+          ],
+        },
+      },
+    }),
+  )
+  expect(post?.fromQuote).toBe(true)
+  expect(post?.author.handle).toBe('q')
+  expect(post?.media[0]).toMatchObject({ kind: 'video', durationMs: 9300, variants: [{ width: 1920, height: 1080 }] })
+})
+
+test('FxTwitter photos keep a preview link the page can resize', () => {
+  const post = toPost(
+    fromFxTweet({
+      id: '1',
+      media: {
+        all: [
+          { type: 'photo', url: 'https://pbs.twimg.com/media/Bhx.jpg?name=orig', width: 800, height: 600 },
+          { type: 'photo', url: 'https://pbs.twimg.com/media/Png.png?name=orig', width: 10, height: 10 },
+        ],
+      },
+    }),
+  )
+  expect(post?.media.map((m) => m.preview)).toEqual(['https://pbs.twimg.com/media/Bhx.jpg', 'https://pbs.twimg.com/media/Png.png'])
+  expect(post?.media[0].variants[0].url).toBe('https://pbs.twimg.com/media/Bhx?format=jpg&name=orig')
+})
+
 describe('GET /api/twitter-post when Twitter misbehaves', () => {
   const realFetch = globalThis.fetch
   afterEach(() => {
@@ -111,6 +158,52 @@ describe('GET /api/twitter-post when Twitter misbehaves', () => {
     const res = await GET(new Request('http://x/api/twitter-post?id=123'))
     expect(res.status).toBe(502)
     expect(res.headers.get('Cache-Control')).toBe('no-store')
+  })
+
+  test('when Twitter refuses, FxTwitter answers instead', async () => {
+    const asked: string[] = []
+    globalThis.fetch = (async (input: string) => {
+      asked.push(new URL(input).hostname)
+      if (input.includes('syndication')) return new Response('{"error":"Forbidden."}', { status: 403 })
+      return Response.json({
+        code: 200,
+        tweet: {
+          id: '9',
+          text: '',
+          author: { name: 'G', screen_name: 'g' },
+          media: { all: [{ type: 'gif', url: 'https://video.twimg.com/tweet_video/a.mp4', thumbnail_url: 'https://pbs.twimg.com/tweet_video_thumb/a.jpg', width: 640, height: 640, duration: 0 }] },
+        },
+      })
+    }) as unknown as typeof fetch
+    const res = await GET(new Request('http://x/api/twitter-post?id=9'))
+    expect(asked).toEqual(['cdn.syndication.twimg.com', 'api.fxtwitter.com'])
+    expect(res.status).toBe(200)
+    const post = await res.json()
+    expect(post.media[0].kind).toBe('gif')
+    expect(post.media[0].durationMs).toBeUndefined()
+    expect(post.media[0].variants[0].url).toBe('https://video.twimg.com/tweet_video/a.mp4')
+  })
+
+  test('a private tweet on FxTwitter is a 404', async () => {
+    globalThis.fetch = (async (input: string) =>
+      new Response('{}', { status: input.includes('syndication') ? 403 : 401 })) as unknown as typeof fetch
+    const res = await GET(new Request('http://x/api/twitter-post?id=9'))
+    expect(res.status).toBe(404)
+  })
+
+  test('FxTwitter failing too is an uncached 502', async () => {
+    globalThis.fetch = (async (input: string) =>
+      new Response('oops', { status: input.includes('syndication') ? 403 : 500 })) as unknown as typeof fetch
+    const res = await GET(new Request('http://x/api/twitter-post?id=9'))
+    expect(res.status).toBe(502)
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+  })
+
+  test('a null answer from Twitter falls back instead of crashing', async () => {
+    globalThis.fetch = (async (input: string) =>
+      input.includes('syndication') ? Response.json(null) : new Response('', { status: 404 })) as unknown as typeof fetch
+    const res = await GET(new Request('http://x/api/twitter-post?id=9'))
+    expect(res.status).toBe(404)
   })
 
   test('a missing tweet is a briefly cached 404', async () => {
