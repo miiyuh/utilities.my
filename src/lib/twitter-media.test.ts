@@ -131,6 +131,22 @@ test('FxTwitter videos and quotes read like Twitter’s own', () => {
   expect(post?.media[0]).toMatchObject({ kind: 'video', durationMs: 9300, variants: [{ width: 1920, height: 1080 }] })
 })
 
+test('FxTwitter photos keep a preview link the page can resize', () => {
+  const post = toPost(
+    fromFxTweet({
+      id: '1',
+      media: {
+        all: [
+          { type: 'photo', url: 'https://pbs.twimg.com/media/Bhx.jpg?name=orig', width: 800, height: 600 },
+          { type: 'photo', url: 'https://pbs.twimg.com/media/Png.png?name=orig', width: 10, height: 10 },
+        ],
+      },
+    }),
+  )
+  expect(post?.media.map((m) => m.preview)).toEqual(['https://pbs.twimg.com/media/Bhx.jpg', 'https://pbs.twimg.com/media/Png.png'])
+  expect(post?.media[0].variants[0].url).toBe('https://pbs.twimg.com/media/Bhx?format=jpg&name=orig')
+})
+
 describe('GET /api/twitter-post when Twitter misbehaves', () => {
   const realFetch = globalThis.fetch
   afterEach(() => {
@@ -171,6 +187,21 @@ describe('GET /api/twitter-post when Twitter misbehaves', () => {
   test('a private tweet on FxTwitter is a 404', async () => {
     globalThis.fetch = (async (input: string) =>
       new Response('{}', { status: input.includes('syndication') ? 403 : 401 })) as unknown as typeof fetch
+    const res = await GET(new Request('http://x/api/twitter-post?id=9'))
+    expect(res.status).toBe(404)
+  })
+
+  test('FxTwitter failing too is an uncached 502', async () => {
+    globalThis.fetch = (async (input: string) =>
+      new Response('oops', { status: input.includes('syndication') ? 403 : 500 })) as unknown as typeof fetch
+    const res = await GET(new Request('http://x/api/twitter-post?id=9'))
+    expect(res.status).toBe(502)
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+  })
+
+  test('a null answer from Twitter falls back instead of crashing', async () => {
+    globalThis.fetch = (async (input: string) =>
+      input.includes('syndication') ? Response.json(null) : new Response('', { status: 404 })) as unknown as typeof fetch
     const res = await GET(new Request('http://x/api/twitter-post?id=9'))
     expect(res.status).toBe(404)
   })

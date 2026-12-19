@@ -142,11 +142,22 @@ interface FxTweet {
   quote?: FxTweet
 }
 
+/** A photo link without FxTwitter's "?name=orig", which the page would otherwise double up when it asks for a smaller size. */
+function bareUrl(url: string | undefined): string | undefined {
+  if (!url) return url
+  try {
+    const u = new URL(url)
+    return `${u.origin}${u.pathname}`
+  } catch {
+    return undefined
+  }
+}
+
 function fromFxMedia(m: FxMedia): RawMedia {
   const isPhoto = m.type === 'photo'
   return {
     type: m.type === 'gif' ? 'animated_gif' : m.type,
-    media_url_https: isPhoto ? m.url : m.thumbnail_url,
+    media_url_https: isPhoto ? bareUrl(m.url) : m.thumbnail_url,
     original_info: { width: m.width, height: m.height },
     video_info: isPhoto
       ? undefined
@@ -188,10 +199,12 @@ async function askTwitter(id: string): Promise<Outcome> {
   try {
     const url = `${SYNDICATION}?id=${id}&lang=en&token=${syndicationToken(id)}`
     // The timeout covers reading the body as well as the headers.
-    const upstream = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) })
+    const upstream = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(3000) })
     if (upstream.status === 404) return { missing: true }
     if (!upstream.ok) return { failed: true }
-    return { tweet: (await upstream.json()) as RawTweet }
+    const body: unknown = await upstream.json()
+    // Anything but an object is as good as no answer.
+    return body && typeof body === 'object' ? { tweet: body as RawTweet } : { failed: true }
   } catch {
     // A network error, the timeout, or a reply that isn't JSON.
     return { failed: true }
