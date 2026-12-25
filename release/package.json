@@ -1,0 +1,22 @@
+{
+  "name": "utilities.my-release",
+  "private": true,
+  "description": "The release tools, kept apart from the app because only the Release workflow uses them.",
+  "devDependencies": {
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/commit-analyzer": "^13.0.1",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/github": "^12.0.10",
+    "@semantic-release/npm": "^13.2.0",
+    "@semantic-release/release-notes-generator": "^14.1.1",
+    "conventional-changelog-conventionalcommits": "8.0.0",
+    "semantic-release": "^25.0.9"
+  },
+  "overrides": {
+    "brace-expansion": "^5.0.12",
+    "handlebars": "^4.7.10",
+    "http-cache-semantics": "^4.3.0",
+    "ip-address": "^10.7.4",
+    "undici": "^7.30.1"
+  }
+}
