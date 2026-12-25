@@ -1,3 +1,9 @@
+## [5.6.8](https://github.com/miiyuh/utilities.my/compare/v5.6.7...v5.6.8) (2026-12-25)
+
+### Performance Improvements
+
+* **image-converter:** skip finished images when a batch is converted again ([03fea4c](https://github.com/miiyuh/utilities.my/commit/03fea4c3594ba4ded70f6f560ec4914ad301b845))
+
 ## [5.6.7](https://github.com/miiyuh/utilities.my/compare/v5.6.6...v5.6.7) (2026-12-25)
 
 ### Performance Improvements
