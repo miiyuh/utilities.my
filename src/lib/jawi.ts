@@ -337,17 +337,29 @@ function leastTrusted(a: JawiOrigin, b: JawiOrigin): JawiOrigin {
   return TRUST_ORDER[Math.max(TRUST_ORDER.indexOf(a), TRUST_ORDER.indexOf(b))]
 }
 
+/** Enough for any real pair of words, while a long chain of hyphens can't multiply without end. */
+const MAX_JOINED_OPTIONS = 12
+
+/** Every way to spell the parts of a hyphenated word together, with each part's likeliest spelling first. */
+function joinOptions(parts: readonly (readonly string[])[]): string[] {
+  return parts.reduce<string[]>(
+    (joined, options) => (joined.length === 0 ? [...options] : joined.flatMap((left) => options.map((right) => `${left}-${right}`))).slice(0, MAX_JOINED_OPTIONS),
+    []
+  )
+}
+
 function lookUpWord(key: string, dict: JawiDictionary): { options: readonly string[]; origin: JawiOrigin } {
   const entry = dict.get(key) ?? dict.get(key.replace(/'/g, ''))
   if (entry) return { options: entry, origin: 'dictionary' }
 
-  // Reduplication. A bare repeated root takes ٢; anything with an affix is written out with a hyphen.
+  // A word repeated whole takes ٢, as in the word list (cadangan-cadangan چادڠن٢). Any other pair is
+  // written out with a hyphen. Either way the result is assembled, so it's never a dictionary spelling.
   if (key.includes('-')) {
     const parts = key.split('-').filter(Boolean)
     const results = parts.map((part) => lookUpWord(part, dict))
-    const origin = results.map((r) => r.origin).reduce(leastTrusted)
-    if (parts.length === 2 && parts[0] === parts[1]) return { options: [results[0].options[0] + REPEAT], origin }
-    return { options: [results.map((r) => r.options[0]).join('-')], origin }
+    const origin = results.map((r) => r.origin).reduce(leastTrusted, 'derived')
+    if (parts.length === 2 && parts[0] === parts[1]) return { options: results[0].options.map((option) => option + REPEAT), origin }
+    return { options: joinOptions(results.map((r) => r.options)), origin }
   }
 
   const bare = key.replace(/'/g, '')
@@ -368,10 +380,18 @@ const PUNCTUATION: Record<string, string> = { ',': '،', ';': '؛', '?': '؟' }
 const ADDRESS = /(?:(?:https?:\/\/|www\.)\S*|[^\s@]+@[^\s@]+\.[^\s@]*)[^\s,;?.!:)'"]/gu
 
 // Latin letters joined by hyphens and apostrophes, with an optional trailing 2. Anything else, such
-// as digits or text that's already in Jawi, is left alone.
-const WORD = /(?<![\p{Script=Latin}\d])\p{Script=Latin}+(?:['‘’ʼ-]\p{Script=Latin}+)*2?(?![\p{Script=Latin}\d])/gu
+// as digits or text that's already in Jawi, is left alone. An accent can be a separate mark after its letter.
+const WORD = /(?<![\p{Script=Latin}\d])(?:\p{Script=Latin}\p{M}*)+(?:['‘’ʼ-](?:\p{Script=Latin}\p{M}*)+)*2?(?![\p{Script=Latin}\p{M}\d])/gu
 
 const APOSTROPHE = /^['‘’ʼ]$/
+
+/** Titles written with a closing apostrophe, which is part of the word even inside quotes. */
+const APOSTROPHE_TITLES = new Set(['dato', 'to'])
+
+/** Whether a single quote is open. Shared by the pieces of one text, since a quote can run past a web address. */
+interface QuoteState {
+  open: boolean
+}
 
 /** An acronym such as KL or MyKad's IC reads as letters, so spelling it as a word would mislead. */
 const isAcronym = (word: string) => word.length >= 2 && word === word.toUpperCase() && word !== word.toLowerCase()
@@ -380,10 +400,14 @@ function convertPlainText(text: string): string {
   return text.replace(/[,;?]/g, (ch) => PUNCTUATION[ch])
 }
 
-function convertProse(text: string, dict: JawiDictionary, options: JawiOptions, tokens: JawiToken[]) {
+function convertProse(text: string, dict: JawiDictionary, options: JawiOptions, tokens: JawiToken[], quote: QuoteState) {
   let last = 0
+  const pushText = (between: string) => {
+    for (const ch of between) if (APOSTROPHE.test(ch)) quote.open = !quote.open
+    tokens.push({ kind: 'text', text: convertPlainText(between) })
+  }
   for (const match of text.matchAll(WORD)) {
-    if (match.index > last) tokens.push({ kind: 'text', text: convertPlainText(text.slice(last, match.index)) })
+    if (match.index > last) pushText(text.slice(last, match.index))
     const word = match[0]
     const key = normaliseRumi(word)
     const converted = convertJawiWord(key, dict)
@@ -396,22 +420,27 @@ function convertProse(text: string, dict: JawiDictionary, options: JawiOptions, 
       origin: keep ? 'kept' : converted.origin,
     })
     last = match.index + word.length
-    // A closing apostrophe belongs to the word (Dato'), unless it's closing a quote that opened before it.
-    if (APOSTROPHE.test(text[last] ?? '') && !APOSTROPHE.test(text[match.index - 1] ?? '')) last++
+    // A closing apostrophe belongs to the word (Dato'), unless it closes a quote that opened earlier.
+    // Inside a quote, a title keeps its own apostrophe only if another one is left to close the quote.
+    if (APOSTROPHE.test(text[last] ?? '')) {
+      const ownInsideQuote = APOSTROPHE_TITLES.has(key) && /['‘’ʼ]/.test(text.slice(last + 1))
+      if (!quote.open || ownInsideQuote) last++
+    }
   }
-  if (last < text.length) tokens.push({ kind: 'text', text: convertPlainText(text.slice(last)) })
+  if (last < text.length) pushText(text.slice(last))
 }
 
 /** Splits text into words and everything between them, converting both. */
 export function convertToJawi(text: string, dict: JawiDictionary, options: JawiOptions = {}): JawiToken[] {
   const tokens: JawiToken[] = []
+  const quote: QuoteState = { open: false }
   let last = 0
   for (const match of text.matchAll(ADDRESS)) {
-    convertProse(text.slice(last, match.index), dict, options, tokens)
+    convertProse(text.slice(last, match.index), dict, options, tokens, quote)
     tokens.push({ kind: 'text', text: match[0] })
     last = match.index + match[0].length
   }
-  convertProse(text.slice(last), dict, options, tokens)
+  convertProse(text.slice(last), dict, options, tokens, quote)
   return tokens
 }
 

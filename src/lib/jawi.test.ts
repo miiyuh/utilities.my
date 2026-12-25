@@ -58,6 +58,22 @@ describe('dictionary spellings', () => {
   })
 })
 
+describe('hyphenated words the dictionary lacks', () => {
+  test('keep the spelling choices of their parts and are marked as built from parts', () => {
+    expect(word('merah-biru').origin).toBe('derived')
+    expect(word('merah-biru').options).toEqual(['ميره-بيرو', 'مره-بيرو'])
+  })
+
+  test('a word repeated whole takes ٢, affixes or not, as the word list has it', () => {
+    expect(jawi('cadangan-cadangan')).toBe('چادڠن٢') // listed
+    expect(jawi('penghantaran-penghantaran')).toBe(jawi('penghantaran') + '٢') // not listed
+  })
+
+  test("a long chain can't multiply its choices without end", () => {
+    expect(word(Array(30).fill('merah').join('-') + '-biru').options.length).toBeLessThanOrEqual(12)
+  })
+})
+
 describe('words built from affixes', () => {
   // Hide the word, so the expected answer has to come from the rules. All are published spellings.
   const PUBLISHED: [string, string][] = [
@@ -126,6 +142,7 @@ describe('text handling', () => {
   test('capitals, accents and curly quotes reach the same entry', () => {
     expect(jawi('MAKAN')).toBe('ماکن')
     expect(jawi('Méja')).toBe(jawi('meja'))
+    expect(jawi('Me\u0301ja')).toBe(jawi('meja')) // the accent as a separate mark
     expect(normaliseRumi('Qur’an')).toBe("qur'an")
   })
 
@@ -154,6 +171,10 @@ describe('text handling', () => {
     expect(jawi("Dato' Ahmad")).toBe('داتوء احمد')
     expect(jawi('Dato’ Ahmad')).toBe('داتوء احمد')
     expect(jawi("'makan'")).toBe("'ماکن'")
+    expect(jawi("'selamat pagi'")).toBe(`'${jawi('selamat pagi')}'`)
+    expect(jawi('‘selamat pagi’ dan ‘makan’')).toBe(`‘${jawi('selamat pagi')}’ دان ‘ماکن’`)
+    expect(jawi("'Dato' Ahmad makan'")).toBe("'داتوء احمد ماکن'")
+    expect(jawi("'makan di www.utilities.my pagi'")).toBe(`'${jawi('makan di')} www.utilities.my ${jawi('pagi')}'`)
   })
 
   test('an empty string gives nothing', () => {

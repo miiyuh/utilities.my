@@ -55,7 +55,7 @@ function wordStyle(word: JawiWord, chosen: boolean): string | null {
 }
 
 const EXPLANATION: Record<Exclude<JawiOrigin, 'dictionary'>, string> = {
-  derived: 'Not listed as a whole word, so this joins a dictionary word and its affixes using the regular spelling rules.',
+  derived: 'Not listed as a whole word, so this is put together from dictionary words and affixes using the regular spelling rules.',
   spelled: 'Not in the dictionary, so this is a best guess from the spelling rules. Names and loanwords are often spelled differently.',
   kept: 'Not in the dictionary, so it stays in Rumi.',
 };
