@@ -157,15 +157,15 @@ export function ColorPicker({
     canvasRef.current = node;
     setCanvasReady(Boolean(node));
   }, []);
-  const skipOnChange = useRef(false);
+  /** The last colour sent to the parent, so the same one coming back isn't read as a new value. */
+  const sent = useRef<string | null>(null);
 
-  // Parse a hex string into HSV state
-  const parseHex = useCallback((hex: string, skipNotify = false) => {
+  /** Shows a colour in the controls. */
+  const show = useCallback((hex: string) => {
     try {
       const c = Color(hex);
       const [r, g, b] = c.rgb().array();
       const [h, s, v] = rgbToHsv(r, g, b);
-      skipOnChange.current = skipNotify;
       setHue(h);
       setSat(s);
       setVal(v);
@@ -176,32 +176,33 @@ export function ColorPicker({
     }
   }, []);
 
-  // Sync from controlled value prop
+  // Follow the value, except the one just picked here: black, white and greys
+  // have no hue of their own, so reading them back would reset it.
   useEffect(() => {
-    if (value) {
-      parseHex(value, true);
-    }
-  }, [value, parseHex]);
+    if (value && value.toUpperCase() === sent.current) return;
+    sent.current = null;
+    show(value || defaultValue);
+  }, [value, defaultValue, show]);
 
-  // Initialize from defaultValue on mount
-  useEffect(() => {
-    if (value) return;
-    parseHex(defaultValue, true);
-  }, [defaultValue, value, parseHex]);
+  /** A change made here: updates the controls and tells the parent. */
+  const pick = (next: { hue?: number; sat?: number; val?: number; alpha?: number }) => {
+    const c = { hue, sat, val, alpha, ...next };
+    setHue(c.hue);
+    setSat(c.sat);
+    setVal(c.val);
+    setAlpha(c.alpha);
+    const [r, g, b] = hsvToRgb(c.hue, c.sat, c.val);
+    const hex = Color.rgb(r, g, b).alpha(c.alpha / 100).hex();
+    setHexInput(hex);
+    sent.current = hex.toUpperCase();
+    onChange?.(hex);
+  };
 
-  // Notify parent when HSV changes (unless we're syncing from props)
-  useEffect(() => {
-    if (skipOnChange.current) {
-      skipOnChange.current = false;
-      return;
-    }
-    if (onChange) {
-      const [r, g, b] = hsvToRgb(hue, sat, val);
-      const hex = Color.rgb(r, g, b).alpha(alpha / 100).hex();
-      onChange(hex);
-      setHexInput(hex);
-    }
-  }, [hue, sat, val, alpha, onChange]);
+  const pickHex = (hex: string) => {
+    show(hex);
+    sent.current = hex.toUpperCase();
+    onChange?.(hex.toUpperCase());
+  };
 
   // Draw canvas when popover opens or hue changes
   useEffect(() => {
@@ -216,7 +217,7 @@ export function ColorPicker({
 
   // Handle click/drag on SV canvas
   const handleCanvasInteraction = (
-    e: React.MouseEvent<HTMLCanvasElement>
+    e: React.PointerEvent<HTMLCanvasElement>
   ) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -225,8 +226,7 @@ export function ColorPicker({
     const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
 
-    setSat(x * 100);
-    setVal(100 - y * 100);
+    pick({ sat: x * 100, val: 100 - y * 100 });
   };
 
   const handleEyeDropper = async () => {
@@ -234,7 +234,7 @@ export function ColorPicker({
       // @ts-expect-error - EyeDropper API is experimental
       const eyeDropper = new EyeDropper();
       const result = await eyeDropper.open();
-      parseHex(result.sRGBHex);
+      pickHex(result.sRGBHex);
     } catch {
       // Not available or cancelled
     }
@@ -244,7 +244,7 @@ export function ColorPicker({
     const v = e.target.value;
     setHexInput(v);
     if (/^#[0-9A-Fa-f]{6}$/.test(v)) {
-      parseHex(v);
+      pickHex(v);
     }
   };
 
@@ -318,26 +318,19 @@ export function ColorPicker({
                     return;
                 }
                 e.preventDefault();
-                setSat(nextSat);
-                setVal(nextVal);
+                pick({ sat: nextSat, val: nextVal });
               }}
               width={240}
               height={140}
-              onClick={handleCanvasInteraction}
-              onMouseDown={(e) => {
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
                 handleCanvasInteraction(e);
-                const onMove = (ev: MouseEvent) => {
-                  handleCanvasInteraction(ev as unknown as React.MouseEvent<HTMLCanvasElement>);
-                };
-                const onUp = () => {
-                  window.removeEventListener('mousemove', onMove);
-                  window.removeEventListener('mouseup', onUp);
-                };
-                window.addEventListener('mousemove', onMove);
-                window.addEventListener('mouseup', onUp);
+              }}
+              onPointerMove={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) handleCanvasInteraction(e);
               }}
               className="w-full cursor-crosshair rounded border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              style={{ aspectRatio: '240 / 140' }}
+              style={{ aspectRatio: '240 / 140', touchAction: 'none' }}
             />
             {/* Where the picked colour sits, filled with that colour. */}
             <span
@@ -354,7 +347,7 @@ export function ColorPicker({
             <Slider
               aria-label="Hue"
               value={[hue]}
-              onValueChange={([v]) => setHue(v)}
+              onValueChange={([v]) => pick({ hue: v })}
               max={360}
               step={1}
               className="w-full"
@@ -381,7 +374,7 @@ export function ColorPicker({
               <Slider
                 aria-label="Opacity"
                 value={[alpha]}
-                onValueChange={([v]) => setAlpha(v)}
+                onValueChange={([v]) => pick({ alpha: v })}
                 max={100}
                 step={1}
                 className="w-full"

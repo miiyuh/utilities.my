@@ -3,6 +3,7 @@
 // only pixels, so metadata (EXIF, GPS, camera details) is dropped unless the
 // caller explicitly puts it back (see image-metadata.ts).
 
+import { readTiffTags } from '@/lib/tiff-tags'
 import { buildIco } from './favicon'
 
 export type OutputFormat =
@@ -184,19 +185,7 @@ async function decodeTiffPixels(blob: Blob): Promise<ImageData> {
   const v = new DataView(buf)
   const le = v.getUint16(0) === 0x4949
   if (!le && v.getUint16(0) !== 0x4d4d) throw new Error('decode')
-  const u16 = (o: number) => v.getUint16(o, le)
-  const u32 = (o: number) => v.getUint32(o, le)
-  const ifd = u32(4)
-  const tags = new Map<number, number[]>()
-  for (let n = 0; n < u16(ifd); n++) {
-    const e = ifd + 2 + n * 12
-    const type = u16(e + 2)
-    const count = u32(e + 4)
-    if (count > 65536) throw new Error('decode')
-    const size = type === 3 ? 2 : 4
-    const at = count * size > 4 ? u32(e + 8) : e + 8
-    tags.set(u16(e), Array.from({ length: count }, (_, i) => (size === 2 ? u16(at + i * 2) : u32(at + i * 4))))
-  }
+  const tags = readTiffTags(v, le)
   const get = (t: number, d?: number) => tags.get(t)?.[0] ?? d
   const width = get(256)!
   const height = get(257)!

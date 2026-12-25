@@ -9,6 +9,8 @@ export interface FileIntakeOptions extends IntakeRules {
   paste?: boolean
   /** The tool's path: files handed over from another page (see file-handoff) arrive here when it opens. */
   handoff?: string
+  /** False while this intake is on screen but hidden, such as in another tab: it takes no pasted or handed-over files. */
+  enabled?: boolean
   /** Files that passed the checks, and why any others were turned away. */
   onFiles: (files: File[], problems: string[]) => void
 }
@@ -77,7 +79,8 @@ export function useFileIntake(options: FileIntakeOptions): FileIntake {
     }
   }, [zone, take])
 
-  const handoff = options.handoff
+  const enabled = options.enabled ?? true
+  const handoff = enabled ? options.handoff : undefined
   React.useEffect(() => {
     if (!handoff) return undefined
     const pickUp = () => {
@@ -92,7 +95,7 @@ export function useFileIntake(options: FileIntakeOptions): FileIntake {
     }
   }, [handoff, take])
 
-  const paste = Boolean(options.paste)
+  const paste = enabled && Boolean(options.paste)
   React.useEffect(() => {
     if (!paste) return undefined
     const onPaste = (e: ClipboardEvent) => {
