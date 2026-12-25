@@ -1,3 +1,9 @@
+## [5.6.3](https://github.com/miiyuh/utilities.my/compare/v5.6.2...v5.6.3) (2026-12-25)
+
+### Performance Improvements
+
+* stop every small change from restyling the whole page ([a14fa35](https://github.com/miiyuh/utilities.my/commit/a14fa35bdfb362d3e11bdc8ea7494f318d837186))
+
 ## [5.6.2](https://github.com/miiyuh/utilities.my/compare/v5.6.1...v5.6.2) (2026-12-19)
 
 ### Bug Fixes
