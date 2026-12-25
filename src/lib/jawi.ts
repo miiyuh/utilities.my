@@ -415,7 +415,12 @@ export function convertToJawi(text: string, dict: JawiDictionary, options: JawiO
   return tokens
 }
 
+/** The spelling picked for a word, if any. Own keys only, so the word "constructor" doesn't find Object's. */
+export function chosenSpelling(choices: Readonly<Record<string, string>>, key: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(choices, key) ? choices[key] : undefined
+}
+
 /** Plain text of a conversion, using the reader's chosen spelling wherever they picked one. */
 export function jawiTokensToText(tokens: readonly JawiToken[], choices: Readonly<Record<string, string>> = {}): string {
-  return tokens.map((t) => (t.kind === 'text' ? t.text : (choices[t.key] ?? t.options[0]))).join('')
+  return tokens.map((t) => (t.kind === 'text' ? t.text : (chosenSpelling(choices, t.key) ?? t.options[0]))).join('')
 }

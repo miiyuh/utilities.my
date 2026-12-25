@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
-import { convertJawiWord, convertToJawi, deriveJawi, jawiTokensToText, normaliseRumi, parseJawiDictionary, spellJawi, type JawiWord } from './jawi'
+import { chosenSpelling, convertJawiWord, convertToJawi, deriveJawi, jawiTokensToText, normaliseRumi, parseJawiDictionary, spellJawi, type JawiWord } from './jawi'
 
 const dict = parseJawiDictionary(readFileSync(join(import.meta.dirname, '..', '..', 'public', 'data', 'rumi-jawi.txt'), 'utf8'))
 const jawi = (text: string) => jawiTokensToText(convertToJawi(text, dict))
@@ -168,5 +168,10 @@ describe('text handling', () => {
   test('a chosen spelling replaces every appearance of the word', () => {
     const tokens = convertToJawi('merah dan merah', dict)
     expect(jawiTokensToText(tokens, { merah: 'مره' })).toBe('مره دان مره')
+  })
+
+  test("a word named like a built-in object property isn't mistaken for a choice", () => {
+    expect(chosenSpelling({}, 'constructor')).toBeUndefined()
+    expect(jawi('constructor')).toBe(word('constructor').options[0])
   })
 })

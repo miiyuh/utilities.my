@@ -16,6 +16,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-jawi-translator',
+    date: '2026-12-25',
+    title: 'New tool: Jawi Translator',
+    items: [
+      'Type Malay in Rumi and get it in Jawi, using dictionary spellings instead of swapping letters.',
+      'Words with more than one spelling are marked, so you can pick the one you mean. Best guesses are marked too, so you know what to check.',
+    ],
+  },
+  {
     id: '2026-12-many-fixes',
     date: '2026-12-25',
     title: 'Lots of small fixes',

@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { convertToJawi, jawiTokensToText, parseJawiDictionary, type JawiDictionary, type JawiOrigin, type JawiWord } from '@/lib/jawi';
+import { chosenSpelling, convertToJawi, jawiTokensToText, parseJawiDictionary, type JawiDictionary, type JawiOrigin, type JawiWord } from '@/lib/jawi';
 import { cn } from '@/lib/utils';
 
 const EXAMPLE = 'Selamat pagi, apa khabar? Saya suka belajar tulisan Jawi kerana tulisan ini indah.';
@@ -102,13 +102,14 @@ function Word({ word, choice, onChoose }: { word: JawiWord; choice?: string; onC
         ) : (
           word.origin !== 'dictionary' && <p className="text-xs text-muted-foreground">{EXPLANATION[word.origin]}</p>
         )}
+        {/* Links to the front page, not to the word: a search link would send what was typed to DBP. */}
         <a
-          href={`https://prpm.dbp.gov.my/Cari1?keyword=${encodeURIComponent(word.key)}`}
+          href="https://prpm.dbp.gov.my"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-xs underline decoration-border underline-offset-2 transition-colors duration-quick hover:decoration-foreground"
         >
-          Look it up in the DBP dictionary
+          Open the DBP dictionary to check it
           <ArrowSquareOut className="h-3 w-3 shrink-0" />
         </a>
       </PopoverContent>
@@ -147,10 +148,17 @@ export default function JawiTranslatorPage() {
   const tokens = useMemo(() => (dict ? convertToJawi(source, dict, { keepUnknown }) : []), [source, dict, keepUnknown]);
   const words = tokens.filter((t): t is JawiWord => t.kind === 'word');
   const toCheck = words.filter((w) => w.origin === 'spelled').length;
+  const kept = words.filter((w) => w.origin === 'kept').length;
+  const wordSummary = [
+    `${words.length.toLocaleString()} ${words.length === 1 ? 'word' : 'words'}`,
+    toCheck > 0 && `${toCheck.toLocaleString()} to check`,
+    kept > 0 && `${kept.toLocaleString()} left in Rumi`,
+    toCheck + kept === 0 && 'all known',
+  ].filter(Boolean).join(', ');
 
   const present = new Set(words.map((w) => w.origin));
   const hasAmbiguous = words.some((w) => w.options.length > 1);
-  const hasChosen = words.some((w) => choices[w.key] !== undefined);
+  const hasChosen = words.some((w) => chosenSpelling(choices, w.key) !== undefined);
 
   return (
     <>
@@ -215,9 +223,7 @@ export default function JawiTranslatorPage() {
                     <p className="text-sm text-muted-foreground" aria-live="polite">
                       {isEmpty
                         ? 'Showing an example. Your text replaces it as you type.'
-                        : dict && (toCheck === 0
-                          ? `${words.length.toLocaleString()} ${words.length === 1 ? 'word' : 'words'}, all known`
-                          : `${words.length.toLocaleString()} ${words.length === 1 ? 'word' : 'words'}, ${toCheck.toLocaleString()} to check`)}
+                        : dict && wordSummary}
                     </p>
                   </div>
                   <CopyButton
@@ -255,7 +261,7 @@ export default function JawiTranslatorPage() {
                             <Word
                               key={i}
                               word={token}
-                              choice={choices[token.key]}
+                              choice={chosenSpelling(choices, token.key)}
                               onChoose={(key, spelling) => setChoices((prev) => ({ ...prev, [key]: spelling }))}
                             />
                           )
