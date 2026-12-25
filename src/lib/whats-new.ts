@@ -33,6 +33,44 @@ export const UPDATES: Update[] = [
     ],
   },
   {
+  },
+  {
+    id: '2026-12-qr-fixes',
+    date: '2026-12-25',
+    title: 'QR code fixes',
+    items: [
+      'The border is now measured in the code’s own squares, and the preview shows exactly what you download.',
+      'Copy PNG and HTML embed now use the size you picked.',
+    ],
+    fixes: [
+      'Wi-Fi codes now work when the name or password has a character like ; or :, and the suggested file name uses only the network name.',
+    ],
+  },
+  {
+    id: '2026-12-text-case-long-text',
+    date: '2026-12-25',
+    title: 'Long texts in Text Case',
+    items: ['Text Case Converter: typing no longer stalls when your text is very long.'],
+  },
+  {
+    id: '2026-12-batch-only-new',
+    date: '2026-12-25',
+    title: 'Faster image batches',
+    items: ['Image Converter: adding images to a finished batch now converts only the new ones.'],
+  },
+  {
+    id: '2026-12-smaller-updates',
+    date: '2026-12-25',
+    title: 'Smaller updates',
+    items: ['When a new version of the site is ready, your browser now downloads only the files that changed.'],
+  },
+  {
+    id: '2026-12-morse-long-messages',
+    date: '2026-12-25',
+    title: 'Long Morse messages',
+    items: ['Morse Code Generator: typing stays quick when your message is long.'],
+  },
+  {
     id: '2026-12-twitter-lookups-again',
     date: '2026-12-19',
     title: 'Twitter links open again',

@@ -42,7 +42,11 @@ jobs:
       - name: Build
         run: bun run build
 
+      # Kept out of the app's own install, because nothing else uses them.
+      - name: Install release tools
+        run: bun install --frozen-lockfile --cwd release
+
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bunx semantic-release
+        run: node release/node_modules/semantic-release/bin/semantic-release.js
