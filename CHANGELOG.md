@@ -1,3 +1,34 @@
+## [5.6.7](https://github.com/miiyuh/utilities.my/compare/v5.6.6...v5.6.7) (2026-12-25)
+
+### Performance Improvements
+
+* download only the files that changed when the site updates ([6ac06a6](https://github.com/miiyuh/utilities.my/commit/6ac06a6798e2a55411b74aeda4f86a77143c04dd))
+
+## [5.6.6](https://github.com/miiyuh/utilities.my/compare/v5.6.5...v5.6.6) (2026-12-25)
+
+### Performance Improvements
+
+* **timezone:** redraw only when a drag reaches another hour ([02eca19](https://github.com/miiyuh/utilities.my/commit/02eca1928240cce5a1f94c53f48243fbdcd4b3d7))
+
+## [5.6.5](https://github.com/miiyuh/utilities.my/compare/v5.6.4...v5.6.5) (2026-12-25)
+
+### Performance Improvements
+
+* stop downloading two screenshots no page shows ([6a982c1](https://github.com/miiyuh/utilities.my/commit/6a982c1fd8efade783e2be5f1f68cae0e09e4620))
+
+## [5.6.4](https://github.com/miiyuh/utilities.my/compare/v5.6.3...v5.6.4) (2026-12-25)
+
+### Performance Improvements
+
+* **morse:** keep the chip list still until its letters change ([7b50ef3](https://github.com/miiyuh/utilities.my/commit/7b50ef343a1f9b56b38cacad00d648bf511d06e2))
+* **morse:** redraw only the letters that changed while typing ([1a9d2c4](https://github.com/miiyuh/utilities.my/commit/1a9d2c450de6fe50266291766a506d4ca99c9993))
+
+## [5.6.3](https://github.com/miiyuh/utilities.my/compare/v5.6.2...v5.6.3) (2026-12-25)
+
+### Performance Improvements
+
+* stop every small change from restyling the whole page ([a14fa35](https://github.com/miiyuh/utilities.my/commit/a14fa35bdfb362d3e11bdc8ea7494f318d837186))
+
 ## [5.6.2](https://github.com/miiyuh/utilities.my/compare/v5.6.1...v5.6.2) (2026-12-19)
 
 ### Bug Fixes
