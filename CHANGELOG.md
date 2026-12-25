@@ -1,3 +1,10 @@
+## [5.6.12](https://github.com/miiyuh/utilities.my/compare/v5.6.11...v5.6.12) (2026-12-25)
+
+### Bug Fixes
+
+* **tools:** correct answers, keep saved work and work by touch and keyboard ([92ab459](https://github.com/miiyuh/utilities.my/commit/92ab4591f228d0b0d9c865af646ddb6d614eea36))
+* **tools:** stop work from a shared wheel or lookup reaching what replaced it ([8d0a225](https://github.com/miiyuh/utilities.my/commit/8d0a22567eada2c1a1db66ec2fb8eefdf9b285da))
+
 ## [5.6.11](https://github.com/miiyuh/utilities.my/compare/v5.6.10...v5.6.11) (2026-12-25)
 
 ### Bug Fixes
