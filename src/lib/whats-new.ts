@@ -33,8 +33,6 @@ export const UPDATES: Update[] = [
     ],
   },
   {
-  },
-  {
     id: '2026-12-qr-fixes',
     date: '2026-12-25',
     title: 'QR code fixes',
