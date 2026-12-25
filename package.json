@@ -12,6 +12,8 @@
     "lint": "oxlint",
     "test": "bun test",
     "typecheck": "tsc-rs --noEmit && tsc-rs -p tsconfig.node.json",
+    "check": "bun run --parallel --no-exit-on-error typecheck lint:errors test",
+    "lint:errors": "oxlint --quiet",
     "prepare": "husky",
     "lint:fix": "oxlint --fix"
   },
