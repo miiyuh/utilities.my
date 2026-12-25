@@ -1,3 +1,13 @@
+## [5.6.9](https://github.com/miiyuh/utilities.my/compare/v5.6.8...v5.6.9) (2026-12-25)
+
+### Bug Fixes
+
+* **text-case:** copy the current text even while results catch up ([b38e045](https://github.com/miiyuh/utilities.my/commit/b38e045653a5742aed252a1d80819f3f249a6561))
+
+### Performance Improvements
+
+* **text-case:** keep typing quick when the text is long ([878c4dd](https://github.com/miiyuh/utilities.my/commit/878c4ddf6f91be6c9cbef9cf8fa84bd89cb06ac7))
+
 ## [5.6.8](https://github.com/miiyuh/utilities.my/compare/v5.6.7...v5.6.8) (2026-12-25)
 
 ### Performance Improvements
