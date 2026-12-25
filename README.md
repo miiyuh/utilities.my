@@ -11,6 +11,7 @@ Small browser tools for everyday jobs: converting images, units and time zones, 
 - **Text Statistics**: character, word and paragraph counts, and reading time
 - **Sorter**: sort, tidy or split a list, with undo
 - **Morse Code Generator**: text to Morse and back, with sound and light
+- **Jawi Translator**: Malay in Rumi to Jawi, using each word's dictionary spelling, with a choice where a word has more than one and a mark on any word worth checking
 
 **Writing and web**
 - **Markdown Previewer**: write Markdown and see the result as you type
@@ -64,6 +65,7 @@ JPEG XL files can also be opened as input, along with BMP and ICO (and TIFF in S
 - Radix UI and Base UI components, with Phosphor icons
 - next-themes for the dark and light themes
 - Libraries used by individual tools: date-fns and @date-fns/tz (dates and time zones), marked and DOMPurify (Markdown), qrcode.react (QR codes), exifr (image metadata), jSquash and gifenc (AVIF, JPEG XL and GIF encoding), pdf-lib and JSZip (PDF and ZIP export), d3-geo and world-atlas (the world clock globe), dnd-kit (drag and drop)
+- Data used by individual tools: the [Rumi-Jawi word list](https://github.com/goodmami/rumi-jawi) by Mohd Zamri Murah, Michael Wayne Goodman and Faizah Binte Zakaria, corrected by `scripts/build-jawi-dictionary.ts`, for the Jawi Translator
 - oxlint for linting, Husky and commitlint for commit checks, semantic-release for versioning
 
 ## Running it locally
@@ -120,6 +122,10 @@ Step 4 is required. Each route is served as its own prerendered HTML file, with 
 
 Open an issue with what went wrong, the steps to reproduce it, what you expected, your browser and device, and a screenshot if it helps.
 
+## Credits
+
+The Jawi Translator's dictionary is built on the [Rumi-Jawi word list](https://github.com/goodmami/rumi-jawi), compiled and expanded by Mohd Zamri Murah, with corrections by Michael Wayne Goodman and Faizah Binte Zakaria. `scripts/build-jawi-dictionary.ts` lists every change made to it for this project. Its Jawi text is set in [Noto Naskh Arabic](https://github.com/notofonts/arabic) (SIL Open Font License).
+
 ## License
 
-MIT.
+MIT, except for third-party material. The MIT license doesn't cover `public/data/rumi-jawi.txt`: the word list it's built on is described by its authors as free to use, with a license still to be decided.

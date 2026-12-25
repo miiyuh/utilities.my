@@ -1,7 +1,7 @@
 // src/lib/tools.ts
 import type { Icon } from '@phosphor-icons/react';
 import {
-  PersonSimpleWalk, TextAa, Palette, Ruler, House,
+  PersonSimpleWalk, TextAa, Palette, Ruler, House, Translate,
   Article, QrCode, Timer, Globe, Calendar, ChartBar, SortAscending, Disc, Pulse, Image, Lightning, Clock, Percent, IdentificationCard, AppWindow, FilmStrip
 } from '@phosphor-icons/react';
 import type { FileTyped } from './file-types';
@@ -119,6 +119,11 @@ export const tools: Tool[] = [
     accepts: [".txt"],
     produces: [".txt"],
     receivesFiles: true,
+  },
+  {
+    name: "Jawi Translator", path: "/jawi-translator", icon: Translate,
+    description: "Write Malay in Jawi, with each word spelled the way the dictionary has it.",
+    keywords: ["jawi", "rumi", "tulisan jawi", "malay", "melayu", "arabic script", "transliterate", "tukar", "converter"],
   },
   {
     name: "Percentage Calculator", path: "/percentage-calculator", icon: Percent,

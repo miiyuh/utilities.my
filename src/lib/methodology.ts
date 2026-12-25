@@ -200,6 +200,33 @@ export const METHODOLOGY: Method[] = [
     sources: [{ label: 'ITU-R M.1677-1: International Morse code', url: 'https://www.itu.int/rec/R-REC-M.1677-1-200910-I/en' }],
   },
   {
+    path: '/jawi-translator',
+    summary:
+      'Rumi and Jawi are two ways of writing the same language, so this converts spelling rather than translating. Jawi leaves many vowels unwritten, and which ones depends on the word, so each word is looked up first. Your text stays in your browser: the dictionary downloads to you, not the other way round.',
+    formulas: [
+      '1. Dictionary: about 66,000 words with their published spellings',
+      '2. Built from parts: a dictionary word + regular affixes (bukuku = buku + ku)',
+      '3. Best guess: the spelling rules, for names and words nothing else covers',
+    ],
+    notes: [
+      'Some Rumi words have more than one Jawi spelling, usually because they are different words: perang can be ڤرڠ, and bela can be بلا or بيلا. These are marked so you can pick. Where the DBP dictionary or Wiktionary shows a spelling, that one comes first.',
+      'Built-from-parts words use the published rules: me- and pe- change with the first sound of the root (pakai → memakai مماکاي), di-, ke- and se- put a hamzah on a following alif (diambil دأمبيل), and an unwritten final a returns before a suffix (kata کات → katanya کاتاڽ). With each word in the dictionary hidden in turn, these rules gave its published spelling about 94% of the time.',
+      'Best guesses are right a little over half the time, measured the same way. Rumi doesn’t show whether an e is pepet or taling, and it can’t show which words use Arabic letters, so always check these.',
+      'A word repeated whole takes ٢ (buku-buku بوکو٢, cadangan-cadangan چادڠن٢). When only one half has an affix, both are written out (berkongsi-kongsi برکوڠسي-کوڠسي).',
+      'The word list is modern standard spelling, so it suits new writing better than old manuscripts. It was cleaned before use: entries that disagreed with the DBP dictionary or were clearly damaged were corrected or removed. Mistakes can remain, so use a trusted reference for anything formal or permanent, such as signs or printed materials.',
+      'Two things that can look wrong but are right. ڽ has its dots above on its own and at the end of a word, and below everywhere else, as the Unicode Standard specifies. Hamzah is the ordinary ء that the DBP dictionary uses, which sits on the line here even though print often raises it to three-quarter height, because plain text has no agreed way to store the raised form.',
+      'Numbers, acronyms and web addresses stay as written, numbers because most modern Jawi does the same. Commas, semicolons and question marks become ، ؛ ؟, which every Arabic-script font and keyboard supports.',
+    ],
+    sources: [
+      { label: 'Rumi-Jawi word list: Mohd Zamri Murah, Michael Wayne Goodman and Faizah Binte Zakaria', url: 'https://github.com/goodmami/rumi-jawi' },
+      { label: 'Dewan Bahasa dan Pustaka: PRPM online dictionary', url: 'https://prpm.dbp.gov.my' },
+      { label: 'Wikipedia: Jawi script (letters and spelling conventions)', url: 'https://en.wikipedia.org/wiki/Jawi_script' },
+      { label: 'Ahmad Ali Karim: the kinds of hamzah in Jawi', url: 'https://ahmadalikarim.wordpress.com/2021/07/04/tulisan-jawi-bicara-jenis-jenis-hamzah/' },
+      { label: 'Unicode Standard, chapter 9: Jawi Nya and high hamza', url: 'https://www.unicode.org/versions/latest/core-spec/chapter-9/' },
+      { label: 'Noto Naskh Arabic (the Jawi typeface)', url: 'https://github.com/notofonts/arabic' },
+    ],
+  },
+  {
     path: '/spin-the-wheel',
     summary:
       'The winner is picked first, with every option equally likely, and the wheel then spins to land on it. Shuffle uses the unbiased Fisher–Yates algorithm.',

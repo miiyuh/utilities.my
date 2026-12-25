@@ -155,6 +155,7 @@
   --font-mono: 'Source Code Pro Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-code: var(--font-mono);
   --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-jawi: 'Noto Naskh Arabic Variable', 'Noto Naskh Arabic', serif;
 
   /* One radius everywhere (0.625rem): every rounded-* step resolves to it.
      Buttons are the exception and use rounded-full; pills stay rounded-full. */

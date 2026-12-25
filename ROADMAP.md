@@ -273,6 +273,7 @@ Not agreed yet. Each needs a yes or no first.
 
 - **Percentage Calculator: SST**: add or remove Malaysia's Sales and Service Tax at the current rates, with the rate kept up to date in one place
 - **Percentage Calculator: stacked discounts**: "20% off, then another 10%" worked out as the real total discount (28%, not 30%)
+- **Jawi Translator: Jawi to Rumi**: the other direction. Harder than it looks, because one Jawi spelling can stand for several words (سمبيلن is both sembilan and sambilan)
 - **Text Statistics: keyword density**: how often a word or phrase you choose appears, as a count and a share of all words, for writing web pages
 
 ## Technical follow-ups
@@ -283,6 +284,7 @@ Not agreed yet. Each needs a yes or no first.
 
 ## Done recently
 
+- Jawi Translator: Rumi to Jawi using a corrected 66,000-word dictionary, with affix rules for words it doesn't list
 - What's new: a header button with the latest changes in plain words
 - Works offline after the first visit, with a notice when a new version is ready
 - Send to: Image Converter's result goes straight to Favicon Generator or Palang IC, and a colour from Colour Picker to QR Code Generator
