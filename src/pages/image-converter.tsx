@@ -143,15 +143,17 @@ function OutputControls({
   metadataNote: React.ReactNode
   size: React.ReactNode
 }) {
+  /** The single and batch tabs each show these controls, so their ids must differ. */
+  const id = React.useId()
   const isJxl = settings.format === 'image/jxl'
   const lossless = isJxl && settings.lossless
   const lossy = FORMATS[settings.format].lossy && !lossless
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="out-format">Format</Label>
+        <Label htmlFor={`${id}-out-format`}>Format</Label>
         <Select items={(Object.keys(FORMATS) as OutputFormat[]).map((f) => ({ value: f, label: FORMATS[f].label }))} value={settings.format} onValueChange={(v) => onChange({ format: v as OutputFormat })}>
-          <SelectTrigger id="out-format" className="w-full">
+          <SelectTrigger id={`${id}-out-format`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -168,8 +170,8 @@ function OutputControls({
       {isJxl && (
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="jxl-lossless" className="cursor-pointer">Lossless</Label>
-            <Switch id="jxl-lossless" checked={settings.lossless} onCheckedChange={(c) => onChange({ lossless: c })} />
+            <Label htmlFor={`${id}-jxl-lossless`} className="cursor-pointer">Lossless</Label>
+            <Switch id={`${id}-jxl-lossless`} checked={settings.lossless} onCheckedChange={(c) => onChange({ lossless: c })} />
           </div>
           <p className="text-xs text-muted-foreground">Keeps every pixel exactly. Files are bigger than lossy, but usually smaller than PNG.</p>
         </div>
@@ -178,13 +180,13 @@ function OutputControls({
       {lossy && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="use-target" className="cursor-pointer">Aim for a file size</Label>
-            <Switch id="use-target" checked={settings.useTarget} onCheckedChange={(c) => onChange({ useTarget: c })} />
+            <Label htmlFor={`${id}-use-target`} className="cursor-pointer">Aim for a file size</Label>
+            <Switch id={`${id}-use-target`} checked={settings.useTarget} onCheckedChange={(c) => onChange({ useTarget: c })} />
           </div>
           {settings.useTarget ? (
             <div className="flex items-center gap-2">
               <Input
-                id="target-kb"
+                id={`${id}-target-kb`}
                 inputMode="numeric"
                 value={settings.targetKb}
                 onChange={(e) => onChange({ targetKb: e.target.value.replace(/[^\d]/g, '') })}
@@ -215,9 +217,9 @@ function OutputControls({
       {size}
 
       <div className="space-y-2">
-        <Label htmlFor="meta-mode">Metadata in the output</Label>
+        <Label htmlFor={`${id}-meta-mode`}>Metadata in the output</Label>
         <Select items={META_OPTIONS} value={settings.metaMode} onValueChange={(v) => onChange({ metaMode: v as MetadataMode })}>
-          <SelectTrigger id="meta-mode" className="w-full">
+          <SelectTrigger id={`${id}-meta-mode`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -526,9 +528,12 @@ function SingleConverter({
     if (!image) return
     const [nw, nh] = editedSize(image.width, image.height, next)
     const preset = PRESETS.find((p) => p.id === presetId)
+    // Before rounding to whole pixels, which changes the shape of a tiny picture.
+    const [fullW, fullH] = editedSize(image.width, image.height, { ...next, crop: null })
+    const ratio = ((next.crop?.w ?? 1) * fullW) / ((next.crop?.h ?? 1) * fullH)
     if (preset?.longEdge) setOutputSize(...fitLongEdge(nw, nh, preset.longEdge))
     // An exact size only suits a crop of the same shape; any other would come out stretched.
-    else if (preset?.exact && Math.abs(nw / nh / (preset.exact[0] / preset.exact[1]) - 1) < 0.01) setOutputSize(...preset.exact)
+    else if (preset?.exact && Math.abs(ratio / (preset.exact[0] / preset.exact[1]) - 1) < 0.01) setOutputSize(...preset.exact)
     else {
       setPresetId('custom')
       setOutputSize(nw, nh)
