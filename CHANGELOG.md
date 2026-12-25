@@ -1,3 +1,9 @@
+## [5.6.6](https://github.com/miiyuh/utilities.my/compare/v5.6.5...v5.6.6) (2026-12-25)
+
+### Performance Improvements
+
+* **timezone:** redraw only when a drag reaches another hour ([02eca19](https://github.com/miiyuh/utilities.my/commit/02eca1928240cce5a1f94c53f48243fbdcd4b3d7))
+
 ## [5.6.5](https://github.com/miiyuh/utilities.my/compare/v5.6.4...v5.6.5) (2026-12-25)
 
 ### Performance Improvements
