@@ -1,3 +1,9 @@
+## [5.6.7](https://github.com/miiyuh/utilities.my/compare/v5.6.6...v5.6.7) (2026-12-25)
+
+### Performance Improvements
+
+* download only the files that changed when the site updates ([6ac06a6](https://github.com/miiyuh/utilities.my/commit/6ac06a6798e2a55411b74aeda4f86a77143c04dd))
+
 ## [5.6.6](https://github.com/miiyuh/utilities.my/compare/v5.6.5...v5.6.6) (2026-12-25)
 
 ### Performance Improvements
