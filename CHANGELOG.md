@@ -1,3 +1,9 @@
+## [5.6.10](https://github.com/miiyuh/utilities.my/compare/v5.6.9...v5.6.10) (2026-12-25)
+
+### Bug Fixes
+
+* **qr-code:** name files, size borders and build Wi-Fi codes correctly ([dd17e8a](https://github.com/miiyuh/utilities.my/commit/dd17e8ac3e403522803fad7e7ca71c37e07691aa))
+
 ## [5.6.9](https://github.com/miiyuh/utilities.my/compare/v5.6.8...v5.6.9) (2026-12-25)
 
 ### Bug Fixes
