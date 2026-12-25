@@ -16,6 +16,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-qr-fixes',
+    date: '2026-12-25',
+    title: 'QR code fixes',
+    items: [
+      'The border is now measured in the code’s own squares, and the preview shows exactly what you download.',
+      'Copy PNG and HTML embed now use the size you picked.',
+    ],
+    fixes: [
+      'Wi-Fi codes now work when the name or password has a character like ; or :, and the suggested file name uses only the network name.',
+    ],
+  },
+  {
     id: '2026-12-twitter-lookups-again',
     date: '2026-12-19',
     title: 'Twitter links open again',
