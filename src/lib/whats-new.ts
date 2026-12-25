@@ -16,6 +16,23 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-image-colour-fixes',
+    date: '2026-12-25',
+    title: 'Image and colour fixes',
+    items: [
+      'Image Converter and Colour Picker keep your picture, and your whole batch, when you switch tabs.',
+      'You can drag in every colour picker on a touch screen.',
+      'Image Converter: with an exact-size preset, the crop box now keeps the preset’s shape.',
+    ],
+    fixes: [
+      'Image Converter: a ZIP could lose an image when two files ended up with the same name.',
+      'Image Converter: pictures over 8,000 pixels came out stretched, and rotating with “Original” chosen cut part of the picture off.',
+      'More TIFF files open.',
+      'Colour Picker: the picked pixel is the one under the pointer, image palettes show true colours, and swap goes back to the colour you had before.',
+      'Favicon Generator: it no longer offers blank icons when nothing is typed.',
+    ],
+  },
+  {
     id: '2026-12-twitter-lookups-again',
     date: '2026-12-19',
     title: 'Twitter links open again',

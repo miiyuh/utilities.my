@@ -156,8 +156,9 @@ export default function ColourPickerPage() {
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   // HSV state for custom colour picker (Hue 0-360, Saturation 0-100, Value 0-100)
   const [hsv, setHsv] = useState<{h: number; s: number; v: number}>({ h: 0, s: 0, v: 10 });
-  const internalHexUpdateRef = useRef(false); // Prevent sync loops when we update hex from HSV picker
-  const [previousHex, setPreviousHex] = useState<string>('#1a1a1a');
+  /** The hex last made from the HSV picker, so it isn't converted back and rounded. */
+  const pickedHexRef = useRef<string | null>(null);
+  const [previousHex, setPreviousHex] = useState<string>('#1A1A1A');
   const [contrast, setContrast] = useState<{ ratio:number; whiteRatio:number; blackRatio:number; recommended:'#FFFFFF'|'#000000'; passesAA:boolean; passesAAA:boolean }>({ratio:1,whiteRatio:1,blackRatio:1,recommended:'#FFFFFF',passesAA:false,passesAAA:false});
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -171,7 +172,7 @@ export default function ColourPickerPage() {
   // Restored synchronously; loading it from a mount effect meant the history
   // strip rendered empty and then filled in.
   const [colorHistory, setColorHistory] = useState<string[]>(loadColourHistory);
-  const [imagePalette, setImagePalette] = useState<string[]>([]);
+  const [fullPalette, setImagePalette] = useState<string[]>([]);
   // Advanced interaction state
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -189,7 +190,6 @@ export default function ColourPickerPage() {
   const [averageSize, setAverageSize] = useState(3);
   const [lockedSamples, setLockedSamples] = useState<string[]>([]);
   const [crosshair, setCrosshair] = useState<{x:number;y:number}|null>(null);
-  const [magnifierZoom, setMagnifierZoom] = useState(DEFAULT_MAGNIFIER_ZOOM);
   const [lastSamplePos, setLastSamplePos] = useState<{x:number;y:number}|null>(null);
   const [showAdvancedHSV, setShowAdvancedHSV] = useState(false);
   // Mobile a11y panel toggle
@@ -202,6 +202,7 @@ export default function ColourPickerPage() {
   const colourTyping = useRef(false);
   // User-configurable dominant palette size (min 4 max 16)
   const [paletteSize, setPaletteSize] = useState<number>(8);
+  const imagePalette = fullPalette.slice(0, paletteSize);
   // Fresh drag/pan tracking
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef<{x:number;y:number;panX:number;panY:number}|null>(null);
@@ -308,10 +309,8 @@ export default function ColourPickerPage() {
 
   // Sync HSV when HEX changes externally (manual input / random / image pick)
   useEffect(() => {
-    if (internalHexUpdateRef.current) { // skip if we triggered the hex change from HSV interaction
-      internalHexUpdateRef.current = false;
-      return;
-    }
+    if (validHex === pickedHexRef.current) return;
+    pickedHexRef.current = null;
     // validHex, not hexColour: hexToRgb only matches six digits, so shorthand
     // like #abc used to leave the HSV area and hue strip stuck on the previous
     // colour even though the preview had already expanded it.
@@ -325,9 +324,27 @@ export default function ColourPickerPage() {
   const updateHexFromHsv = useCallback((next: {h: number; s: number; v: number}) => {
     const { r, g, b } = hsvToRgb(next.h, next.s, next.v);
     const nextHex = rgbToHex(r,g,b);
-    internalHexUpdateRef.current = true;
+    pickedHexRef.current = nextHex;
     setHexColour(nextHex);
   }, []);
+
+  /** Where the pointer is inside an element, from 0 to 1 each way. */
+  const pointerAt = (e: React.PointerEvent) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const within = (n: number) => Math.min(1, Math.max(0, n));
+    return { x: within((e.clientX - rect.left) / rect.width), y: within((e.clientY - rect.top) / rect.height) };
+  };
+  const pickSv = (e: React.PointerEvent) => {
+    const { x, y } = pointerAt(e);
+    const next = { h: hsv.h, s: Math.round(x * 100), v: Math.round(100 - y * 100) };
+    setHsv(next);
+    updateHexFromHsv(next);
+  };
+  const pickHue = (e: React.PointerEvent) => {
+    const next = { h: Math.round(pointerAt(e).x * 360), s: hsv.s, v: hsv.v };
+    setHsv(next);
+    updateHexFromHsv(next);
+  };
 
   // WCAG Luminance & Contrast utilities
   const hexToLuminance = (hex:string) => {
@@ -369,16 +386,34 @@ export default function ColourPickerPage() {
     }
   }, [toast]);
 
+  // "Previous colour" is the last one you stayed on: a drag passes through
+  // hundreds, so a colour only counts once it has been left alone for a moment.
+  const settledHexRef = useRef('#1A1A1A');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (settledHexRef.current === lastValidHex) return;
+      setPreviousHex(settledHexRef.current);
+      settledHexRef.current = lastValidHex;
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [lastValidHex]);
+
+  /** Switches to a colour in one step, keeping the current one as the previous. */
+  const replaceColour = useCallback((hex: string) => {
+    settledHexRef.current = hex;
+    setPreviousHex(lastValidHex);
+    setHexColour(hex);
+  }, [lastValidHex]);
+
   const generateRandomColour = useCallback(() => {
     const randomHex = '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0').toUpperCase();
-  setPreviousHex(hexColour);
-  setHexColour(randomHex);
+    replaceColour(randomHex);
     toast({ 
       title: 'Random colour generated',
       description: `New colour: ${randomHex}`,
       duration: 2000 
     });
-  }, [hexColour, toast]);
+  }, [replaceColour, toast]);
 
   // Extract dominant colours from image for palette
   const extractImagePalette = useCallback((canvas: HTMLCanvasElement) => {
@@ -388,7 +423,8 @@ export default function ColourPickerPage() {
     // Sample pixels from the image (every 10th pixel for performance)
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const data = imageData.data;
-    const colourMap = new Map<string, number>();
+    // Similar shades share a bucket, and each bucket shows the average of its own pixels.
+    const buckets = new Map<number, { count: number; r: number; g: number; b: number }>();
     
   for (let i = 0; i < data.length; i += 40) { // Sample every 10th pixel (4 bytes per pixel)
       const r = data[i];
@@ -399,30 +435,30 @@ export default function ColourPickerPage() {
       // Skip transparent pixels
       if (alpha < 128) continue;
       
-  // Quantize colours to reduce similar shades (clamp to 255 to avoid 256 overflow)
-  const quantize = (val: number) => Math.min(255, Math.floor(val / 32) * 32);
-  const quantizedR = quantize(r);
-  const quantizedG = quantize(g);
-  const quantizedB = quantize(b);
-      
-  const hex = `#${quantizedR.toString(16).padStart(2, '0')}${quantizedG.toString(16).padStart(2, '0')}${quantizedB.toString(16).padStart(2, '0')}`.toUpperCase();
-      
-      colourMap.set(hex, (colourMap.get(hex) || 0) + 1);
+      const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+      const bucket = buckets.get(key) ?? { count: 0, r: 0, g: 0, b: 0 };
+      bucket.count++;
+      bucket.r += r;
+      bucket.g += g;
+      bucket.b += b;
+      buckets.set(key, bucket);
     }
-    
-    // Sort by frequency and get top N colours (user configurable)
-    const sortedColours = Array.from(colourMap.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, Math.min(16, Math.max(4, paletteSize)))
-      .map(([colour]) => colour);
-    
+
+    // The most common first, as many as the palette can ever show.
+    const sortedColours = Array.from(buckets.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 16)
+      .map(({ count, r, g, b }) => rgbToHex(Math.round(r / count), Math.round(g / count), Math.round(b / count)));
+
     setImagePalette(sortedColours);
-  }, [paletteSize]);
+  }, []);
 
   const resetImage = () => {
     setUploadedImage(null);
     setImagePalette([]);
     setMagnifierVisible(false);
+    setCrosshair(null);
+    setLastSamplePos(null);
     toast({ 
       title: 'Image removed',
       description: 'Canvas cleared successfully',
@@ -464,9 +500,10 @@ export default function ColourPickerPage() {
 
   // Map pointer to intrinsic image coordinates
   const translatePointerToImageCoords = useCallback((e: React.MouseEvent | React.PointerEvent | PointerEvent, container: HTMLDivElement) => {
+    // The canvas sits inside the box's border, so measure from there.
     const rect = container.getBoundingClientRect();
-    const xScreen = e.clientX - rect.left - pan.x;
-    const yScreen = e.clientY - rect.top - pan.y;
+    const xScreen = e.clientX - rect.left - container.clientLeft - pan.x;
+    const yScreen = e.clientY - rect.top - container.clientTop - pan.y;
     return { offsetX: xScreen / scale, offsetY: yScreen / scale };
   }, [pan, scale]);
 
@@ -544,21 +581,13 @@ export default function ColourPickerPage() {
     };
     el.addEventListener('keydown', handleKey);
     return () => el.removeEventListener('keydown', handleKey);
-  }, [crosshair, getPixelColour]);
+  }, [crosshair, getPixelColour, uploadedImage]);
 
   // Re-clamp pan whenever scale changes to keep image framed
   useEffect(() => {
     panRef.current = clampPan(panRef.current, scaleRef.current);
     setPan(panRef.current);
   }, [scale]);
-
-  // Magnifier wheel for zoom
-  const handleMagnifierWheel = (e: React.WheelEvent) => {
-    if (!magnifierVisible) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    setMagnifierZoom(z => Math.min(20, Math.max(2, +(z * factor).toFixed(2))));
-  };
 
   // Ensure wheel listener is non-passive to allow preventDefault to block page scroll
   useEffect(() => {
@@ -569,8 +598,8 @@ export default function ColourPickerPage() {
       // Core zoom-to-cursor logic
       e.preventDefault();
       const rect = el.getBoundingClientRect();
-      const cursorX = e.clientX - rect.left;
-      const cursorY = e.clientY - rect.top;
+      const cursorX = e.clientX - rect.left - el.clientLeft;
+      const cursorY = e.clientY - rect.top - el.clientTop;
       const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
       const targetScale = Math.min(32, Math.max(0.25, scaleRef.current * zoomFactor));
       if (targetScale === scaleRef.current) return; // no change
@@ -590,6 +619,8 @@ export default function ColourPickerPage() {
     const reader = new FileReader();
     reader.onload = (e) => {
       setUploadedImage(e.target?.result as string);
+      setCrosshair(null);
+      setLastSamplePos(null);
       setTab('image');
       setMagnifierVisible(false);
       toast({ 
@@ -646,13 +677,6 @@ export default function ColourPickerPage() {
     }
   }, [uploadedImage, extractImagePalette]);
 
-  // Recompute palette when user changes desired palette size
-  useEffect(() => {
-    if (uploadedImage && canvasRef.current) {
-      extractImagePalette(canvasRef.current);
-    }
-  }, [paletteSize, extractImagePalette, uploadedImage]);
-
   // handleCanvasClick removed (sampling now occurs in pointerup when not dragging)
 
   const handleMouseMoveOnCanvas = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -685,6 +709,9 @@ export default function ColourPickerPage() {
     setMagnifierVisible(false);
   };
 
+  // The loupe always shows at least as much detail as the picture itself.
+  const magnifierZoom = Math.max(DEFAULT_MAGNIFIER_ZOOM, scale);
+
   useEffect(() => {
     if (!magnifierVisible || !canvasRef.current || !magnifierCanvasRef.current || !uploadedImage) return;
 
@@ -698,7 +725,7 @@ export default function ColourPickerPage() {
     magnCtx.imageSmoothingEnabled = false;
     magnCtx.clearRect(0, 0, magnifierSize, magnifierSize);
 
-  const sourceRectSize = magnifierSize / magnifierZoom;
+    const sourceRectSize = magnifierSize / magnifierZoom;
     const sourceX = mouseOnCanvasPosition.x - sourceRectSize / 2;
     const sourceY = mouseOnCanvasPosition.y - sourceRectSize / 2;
     
@@ -756,7 +783,7 @@ export default function ColourPickerPage() {
                         toastTitle="HEX copied"
                         toastDescription={`${lastValidHex} copied to clipboard.`}
                       />
-                      <Button variant="outline" size="sm" disabled={previousHex===lastValidHex} onClick={()=>{ const cur=lastValidHex; colourTyping.current = false; setHexColour(previousHex); setPreviousHex(cur); }} title="Swap with previous colour">↺</Button>
+                      <Button variant="outline" size="sm" disabled={previousHex===lastValidHex} onClick={()=>{ colourTyping.current = false; replaceColour(previousHex); }} title="Swap with previous colour">↺</Button>
                     </div>
                     <p id="colour-value-hint" className={cn('text-xs', !colourFormat && colourText.trim() ? 'text-destructive' : 'text-muted-foreground')}>
                       {!colourText.trim()
@@ -915,7 +942,7 @@ export default function ColourPickerPage() {
                           {/* Saturation / Value Area */}
                         <div
                           className="relative aspect-square w-full rounded-md overflow-hidden cursor-crosshair border border-border shadow-inner focus:outline-none focus:ring-2 focus:ring-primary/40"
-                          style={{ background: `hsl(${hsv.h} 100% 50%)` }}
+                          style={{ background: `hsl(${hsv.h} 100% 50%)`, touchAction: 'none' }}
                           tabIndex={0}
                           // A 2D area is not an <input type="range">; the slider role
                           // is what exposes the live saturation and value readout.
@@ -926,12 +953,8 @@ export default function ColourPickerPage() {
                           aria-valuemax={100}
                           aria-valuenow={hsv.s}
                           aria-valuetext={`Saturation ${hsv.s}%, value ${hsv.v}%`}
-                          onMouseDown={(e)=>{
-                            const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-                            const move=(ev:MouseEvent)=>{ const x=Math.min(Math.max(0,ev.clientX-rect.left),rect.width); const y=Math.min(Math.max(0,ev.clientY-rect.top),rect.height); const s=Math.round((x/rect.width)*100); const v=Math.round(100-(y/rect.height)*100); const next={h:hsv.h,s,v}; setHsv(next); updateHexFromHsv(next); };
-                            const up=()=>{window.removeEventListener('mousemove',move);window.removeEventListener('mouseup',up);};
-                            window.addEventListener('mousemove',move);window.addEventListener('mouseup',up);move(e.nativeEvent as unknown as MouseEvent);
-                          }}
+                          onPointerDown={(e)=>{ e.currentTarget.setPointerCapture(e.pointerId); pickSv(e); }}
+                          onPointerMove={(e)=>{ if (e.currentTarget.hasPointerCapture(e.pointerId)) pickSv(e); }}
                           onKeyDown={(e)=>{ const {h}=hsv; let {s,v}=hsv; const step=e.shiftKey?10:1; let changed=false; if(e.key==='ArrowRight'){s=Math.min(100,s+step);changed=true;} if(e.key==='ArrowLeft'){s=Math.max(0,s-step);changed=true;} if(e.key==='ArrowUp'){v=Math.min(100,v+step);changed=true;} if(e.key==='ArrowDown'){v=Math.max(0,v-step);changed=true;} if(changed){ const next={h,s,v}; setHsv(next); updateHexFromHsv(next); e.preventDefault();}}}
                         >
                           <div className="absolute inset-0" style={{background:'linear-gradient(to right,#fff,rgba(255,255,255,0))'}} />
@@ -940,7 +963,7 @@ export default function ColourPickerPage() {
                         </div>
                         {/* Hue slider */}
                         <div
-                          className="mt-2 relative h-3 w-full rounded-full cursor-pointer border border-border focus:outline-none focus:ring-2 focus:ring-primary/40"
+                          className="mt-2 relative h-3 w-full touch-none rounded-full cursor-pointer border border-border focus:outline-none focus:ring-2 focus:ring-primary/40"
                           tabIndex={0}
                           // Custom gradient strip with its own thumb, not a native
                           // range input.
@@ -952,7 +975,8 @@ export default function ColourPickerPage() {
                           aria-valuenow={hsv.h}
                           aria-valuetext={`Hue ${hsv.h} degrees`}
                           onKeyDown={(e)=>{ const step=e.shiftKey?10:1; let h=hsv.h; let changed=false; if(e.key==='ArrowRight'||e.key==='ArrowUp'){h=Math.min(360,h+step);changed=true;} if(e.key==='ArrowLeft'||e.key==='ArrowDown'){h=Math.max(0,h-step);changed=true;} if(e.key==='Home'){h=0;changed=true;} if(e.key==='End'){h=360;changed=true;} if(changed){ const next={h,s:hsv.s,v:hsv.v}; setHsv(next); updateHexFromHsv(next); e.preventDefault(); } }}
-                          onMouseDown={(e)=>{ const rect=(e.currentTarget as HTMLDivElement).getBoundingClientRect(); const move=(ev:MouseEvent)=>{ const x=Math.min(Math.max(0,ev.clientX-rect.left),rect.width); const h=Math.round((x/rect.width)*360); const next={h,s:hsv.s,v:hsv.v}; setHsv(next); updateHexFromHsv(next); }; const up=()=>{window.removeEventListener('mousemove',move);window.removeEventListener('mouseup',up);}; window.addEventListener('mousemove',move); window.addEventListener('mouseup',up); move(e.nativeEvent as unknown as MouseEvent); }}>
+                          onPointerDown={(e)=>{ e.currentTarget.setPointerCapture(e.pointerId); pickHue(e); }}
+                          onPointerMove={(e)=>{ if (e.currentTarget.hasPointerCapture(e.pointerId)) pickHue(e); }}>
                           <div className="absolute inset-0 rounded-full" style={{background:'linear-gradient(to right,#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000)'}} />
                           <div className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-white shadow pointer-events-none" style={{background:`hsl(${hsv.h} 100% 50%)`, left:`calc(${(hsv.h/360)*100}% - 8px)`,boxShadow:'0 0 0 1px rgba(0,0,0,0.4)'}} />
                         </div>
@@ -976,7 +1000,7 @@ export default function ColourPickerPage() {
                               <button
                               type="button"
                               aria-label="Reset picker to default #1A1A1A"
-                              onClick={()=>{ setHsv(rgbToHsv(26,26,26)); setPreviousHex(hexColour); setHexColour('#1A1A1A'); }}
+                              onClick={()=>{ setHsv(rgbToHsv(26,26,26)); replaceColour('#1A1A1A'); }}
                               className="px-2 h-6 inline-flex items-center gap-1 rounded-sm border border-border/70 bg-background/40 hover:bg-destructive/20 hover:border-destructive/60 transition-colors font-medium"
                             >
                               <span className="font-mono">Reset</span>
@@ -1014,7 +1038,8 @@ export default function ColourPickerPage() {
 {detailsCard}
                 </div>
               </TabsContent>
-              <TabsContent value="image">
+              {/* Stays mounted, so the picture, zoom and position are still there after a look at the other tab. */}
+              <TabsContent value="image" keepMounted>
                 <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
               <Card className="minimal-card">
                 <CardHeader className="flex flex-col gap-3">
@@ -1063,7 +1088,7 @@ export default function ColourPickerPage() {
                             aria-label="Zoom level"
                           />
                           <div className="flex items-center gap-1">
-                            <Button size="sm" variant="outline" onClick={()=>{ if (!imageSizeRef.current.w || !canvasContainerRef.current) return; const cw = canvasContainerRef.current.clientWidth; const ch=300; const fitScale = Math.min(cw / imageSizeRef.current.w, ch / imageSizeRef.current.h); setScale(fitScale); scaleRef.current=fitScale; const centered = clampPan({x:0,y:0}, fitScale); panRef.current=centered; setPan(centered); }}>Fit</Button>
+                            <Button size="sm" variant="outline" onClick={()=>{ if (!imageSizeRef.current.w || !canvasContainerRef.current) return; const cw = canvasContainerRef.current.clientWidth; const ch=canvasContainerRef.current.clientHeight; const fitScale = Math.min(cw / imageSizeRef.current.w, ch / imageSizeRef.current.h); setScale(fitScale); scaleRef.current=fitScale; const centered = clampPan({x:0,y:0}, fitScale); panRef.current=centered; setPan(centered); }}>Fit</Button>
                             <Button size="sm" variant="outline" onClick={()=>{ setScale(1); scaleRef.current=1; const centered = clampPan({x:0,y:0},1); panRef.current=centered; setPan(centered); }}>100%</Button>
                           </div>
                           <span className="text-[11px] tabular-nums w-12 text-right text-muted-foreground">{(scale*100).toFixed(0)}%</span>
@@ -1105,7 +1130,6 @@ export default function ColourPickerPage() {
                         onMouseEnter={() => handleMouseEnterCanvas()}
                         onMouseLeave={() => handleMouseLeaveCanvas()}
                         // click sampling handled in pointerup inside handlePointerDown
-                        onWheelCapture={handleMagnifierWheel}
                         aria-label="Interactive image canvas (zoom, pan, sample)"
                       >
                         <canvas
@@ -1294,7 +1318,7 @@ export default function ColourPickerPage() {
                   </div>{/* end space-y-4 wrapper */}
                 </CardContent>
               </Card>
-                  <StickyColumn>{detailsCard}</StickyColumn>
+                  <StickyColumn>{tab === 'image' && detailsCard}</StickyColumn>
                 </div>
               </TabsContent>
             </Tabs>

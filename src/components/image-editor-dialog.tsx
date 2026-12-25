@@ -52,6 +52,7 @@ export function ImageEditorDialog({
   initial,
   onApply,
   name,
+  presetRatio,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -59,7 +60,10 @@ export function ImageEditorDialog({
   initial: Edits
   onApply: (edits: Edits) => void
   name?: string
+  /** The shape an exact-size preset needs: offered as a ratio, and chosen from the start. */
+  presetRatio?: number
 }) {
+  const ratios = presetRatio ? [{ id: 'preset', label: 'Preset', ratio: presetRatio }, ...CROP_RATIOS] : CROP_RATIOS
   const [rotation, setRotation] = React.useState<Rotation>(initial.rotation)
   const [flipH, setFlipH] = React.useState(initial.flipH)
   const [flipV, setFlipV] = React.useState(initial.flipV)
@@ -79,8 +83,8 @@ export function ImageEditorDialog({
     setFlipH(initial.flipH)
     setFlipV(initial.flipV)
     setCrop(initial.crop ?? FULL)
-    setRatioId('free')
-  }, [open, initial])
+    setRatioId(presetRatio ? 'preset' : 'free')
+  }, [open, initial, presetRatio])
 
   const [rw, rh] = image ? rotatedSize(image.width, image.height, rotation) : [1, 1]
 
@@ -108,21 +112,24 @@ export function ImageEditorDialog({
     canvas.getContext('2d')?.drawImage(rendered, 0, 0)
   }, [box, image, rotation, flipH, flipV])
 
+  /** A ratio choice as width / height, or null for free. "Original" turns with the picture. */
+  const ratioFor = (id: string, turn: Rotation): number | null => {
+    const r = ratios.find((x) => x.id === id)?.ratio
+    if (r !== 'original') return r ?? null
+    const [w, h] = image ? rotatedSize(image.width, image.height, turn) : [1, 1]
+    return w / h
+  }
+
   /** Locked aspect in normalised units (w / h), or null for free. */
   const lockedAspect = (): number | null => {
-    const r = CROP_RATIOS.find((x) => x.id === ratioId)?.ratio
-    if (r == null) return null
-    const pixelRatio = r === 'original' ? (image ? image.width / image.height : 1) : r
-    return (pixelRatio * rh) / rw
+    const r = ratioFor(ratioId, rotation)
+    return r == null ? null : (r * rh) / rw
   }
 
   const pickRatio = (id: string) => {
     setRatioId(id)
-    const r = CROP_RATIOS.find((x) => x.id === id)?.ratio
-    if (!image) return
-    if (r == null) return
-    const pixelRatio = r === 'original' ? image.width / image.height : r
-    setCrop(centredCrop(image.width, image.height, rotation, pixelRatio))
+    const r = ratioFor(id, rotation)
+    if (image && r != null) setCrop(centredCrop(image.width, image.height, rotation, r))
   }
 
   const rotate = (delta: 90 | -90) => {
@@ -130,12 +137,8 @@ export function ImageEditorDialog({
     setRotation(next)
     // The old rectangle doesn't survive a quarter turn; restart from the full frame
     // (or the chosen ratio, centred).
-    const r = CROP_RATIOS.find((x) => x.id === ratioId)?.ratio
-    if (image && r != null) {
-      setCrop(centredCrop(image.width, image.height, next, r === 'original' ? image.width / image.height : r))
-    } else {
-      setCrop(FULL)
-    }
+    const r = ratioFor(ratioId, next)
+    setCrop(image && r != null ? centredCrop(image.width, image.height, next, r) : FULL)
   }
 
   const flip = (axis: 'h' | 'v') => {
@@ -238,7 +241,7 @@ export function ImageEditorDialog({
           <span className="mx-1 h-5 w-px bg-border" aria-hidden />
           <fieldset className="flex flex-wrap gap-1.5">
             <legend className="sr-only">Crop ratio</legend>
-            {CROP_RATIOS.map((r) => (
+            {ratios.map((r) => (
               <button
                 key={r.id}
                 type="button"
