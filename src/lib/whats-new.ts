@@ -16,6 +16,12 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-smaller-updates',
+    date: '2026-12-25',
+    title: 'Smaller updates',
+    items: ['When a new version of the site is ready, your browser now downloads only the files that changed.'],
+  },
+  {
     id: '2026-12-morse-long-messages',
     date: '2026-12-25',
     title: 'Long Morse messages',
