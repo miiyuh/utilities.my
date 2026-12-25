@@ -16,6 +16,12 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-batch-only-new',
+    date: '2026-12-25',
+    title: 'Faster image batches',
+    items: ['Image Converter: adding images to a finished batch now converts only the new ones.'],
+  },
+  {
     id: '2026-12-twitter-lookups-again',
     date: '2026-12-19',
     title: 'Twitter links open again',

@@ -931,7 +931,8 @@ function BatchConverter({
 
   const convertAll = async () => {
     setRunning(true)
-    for (const item of items) {
+    // Finished files keep their result. One whose settings or edits changed counts as queued.
+    for (const item of items.filter((it) => it.status !== 'done')) {
       patch(item.id, { status: 'working', error: undefined })
       try {
         const img = await decodeImage(item.file)
