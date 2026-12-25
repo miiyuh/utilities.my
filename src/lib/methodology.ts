@@ -83,7 +83,7 @@ export const METHODOLOGY: Method[] = [
     formulas: [
       'X% of Y = X ÷ 100 × Y',
       'X is what % of Y = X ÷ Y × 100',
-      '% change = (new − original) ÷ original × 100',
+      '% change = (new − original) ÷ |original| × 100',
       'increase / decrease = value ± value × p ÷ 100',
     ],
     sources: [],
@@ -204,7 +204,7 @@ export const METHODOLOGY: Method[] = [
     summary:
       'The winner is picked first, with every option equally likely, and the wheel then spins to land on it. Shuffle uses the unbiased Fisher–Yates algorithm.',
     notes: [
-      'Randomness comes from your browser\'s secure generator, crypto.getRandomValues(), with rejection sampling so no option is favoured. It is fair enough for real draws, but nothing is recorded, so for an official draw use a process others can witness or audit.',
+      'Randomness comes from your browser\'s secure generator, crypto.getRandomValues(), with rejection sampling so no option is favoured. Nothing is recorded, though, so for a draw with real stakes use a process others can witness or audit.',
     ],
     sources: [
       { label: 'MDN: Crypto.getRandomValues()', url: 'https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues' },

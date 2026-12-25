@@ -174,7 +174,6 @@ export default function MarkdownPreviewerPage() {
   const [viewMode, setViewMode] = useState<'edit' | 'preview' | 'split'>('split');
   const [wrap, setWrap] = useState(true);
   const [panelRatio, setPanelRatio] = useState(0.5); // left pane width ratio in split mode
-  const draggingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const LS_KEY = 'markdown-previewer-content';
   const { toast } = useToast();
@@ -253,95 +252,20 @@ export default function MarkdownPreviewerPage() {
     }
   };
 
-  const startDrag = () => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: MouseEvent) => {
-      if (!draggingRef.current || !rect) return;
-      const x = ev.clientX - rect.left;
-      const containerWidth = rect.width;
-      
-      const minPanelWidth = containerWidth < 768 ? 150 : 200;
-      const minRatio = minPanelWidth / containerWidth;
-      const maxRatio = (containerWidth - minPanelWidth) / containerWidth;
-      
-      const ratio = Math.min(maxRatio, Math.max(minRatio, x / containerWidth));
-      setPanelRatio(ratio);
-    };
-    const handleUp = () => { draggingRef.current = false; window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
-  };
-
-  // Touch-based horizontal resize (for touch devices when panels are side-by-side)
-  const startTouch = (e: React.TouchEvent) => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    e.preventDefault();
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: TouchEvent) => {
-      if (!draggingRef.current || !rect || !ev.touches?.length) return;
-      const x = ev.touches[0].clientX - rect.left;
-      const containerWidth = rect.width;
-      const minPanelWidth = containerWidth < 768 ? 150 : 200;
-      const minRatio = minPanelWidth / containerWidth;
-      const maxRatio = (containerWidth - minPanelWidth) / containerWidth;
-      const ratio = Math.min(maxRatio, Math.max(minRatio, x / containerWidth));
-      setPanelRatio(ratio);
-    };
-    const handleEnd = () => {
-      draggingRef.current = false;
-      window.removeEventListener('touchmove', handleMove as EventListener);
-      window.removeEventListener('touchend', handleEnd);
-    };
-    window.addEventListener('touchmove', handleMove as EventListener, { passive: false });
-    window.addEventListener('touchend', handleEnd);
-  };
-
-  // Vertical resize for stacked panels (mobile)
-  const startDragVertical = () => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: MouseEvent) => {
-      if (!draggingRef.current || !rect) return;
-      const y = ev.clientY - rect.top;
-      const containerHeight = rect.height;
-      const minPanelHeight = 100;
-      const minRatio = minPanelHeight / containerHeight;
-      const maxRatio = 1 - minRatio;
-      const ratio = Math.min(maxRatio, Math.max(minRatio, y / containerHeight));
-      setPanelRatio(ratio);
-    };
-    const handleUp = () => { draggingRef.current = false; window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
-  };
-
-  const startTouchVertical = (e: React.TouchEvent) => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    e.preventDefault();
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: TouchEvent) => {
-      if (!draggingRef.current || !rect || !ev.touches?.length) return;
-      const y = ev.touches[0].clientY - rect.top;
-      const containerHeight = rect.height;
-      const minPanelHeight = 100;
-      const minRatio = minPanelHeight / containerHeight;
-      const maxRatio = 1 - minRatio;
-      const ratio = Math.min(maxRatio, Math.max(minRatio, y / containerHeight));
-      setPanelRatio(ratio);
-    };
-    const handleEnd = () => {
-      draggingRef.current = false;
-      window.removeEventListener('touchmove', handleMove as EventListener);
-      window.removeEventListener('touchend', handleEnd);
-    };
-    window.addEventListener('touchmove', handleMove as EventListener, { passive: false });
-    window.addEventListener('touchend', handleEnd);
-  };
+  /** Drags the divider, with the mouse, a pen or a finger. */
+  const splitHandle = (axis: 'x' | 'y') => ({
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => e.currentTarget.setPointerCapture(e.pointerId),
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      const size = axis === 'x' ? rect.width : rect.height;
+      const smallest = axis === 'y' ? 100 : size < 768 ? 150 : 200;
+      const at = axis === 'x' ? e.clientX - rect.left : e.clientY - rect.top;
+      setPanelRatio(Math.min(1 - smallest / size, Math.max(smallest / size, at / size)));
+    },
+    // Keeps the drag from selecting text on its way.
+    onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
+  });
 
   const handleResizerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (viewMode !== 'split') return;
@@ -482,7 +406,7 @@ export default function MarkdownPreviewerPage() {
                 </div>
               )}
               {viewMode === 'split' && (
-                <div className="flex flex-1 h-full w-full select-none flex-col md:flex-row">
+                <div className="flex flex-1 h-full w-full flex-col md:flex-row">
                   <div style={{flexBasis: `${panelRatio*100}%`}} className="min-h-[80px] md:min-h-[300px] min-w-[150px] md:min-w-[200px] md:max-w-[calc(100%-150px)] lg:max-w-[calc(100%-200px)] flex flex-col border-b md:border-b-0 md:border-r overflow-hidden">
                     <EditorPane markdownText={markdownText} setMarkdownText={setMarkdownText} wrap={wrap} />
                   </div>
@@ -490,12 +414,11 @@ export default function MarkdownPreviewerPage() {
                   {/* Drag handle: vertical on desktop only */}
                   <Hint label="Drag to resize panels, double-click to reset to center">
                     <div
-                    onMouseDown={startDrag}
-                    onTouchStart={startTouch}
+                    {...splitHandle('x')}
                     onKeyDown={handleResizerKeyDown}
                     onDoubleClick={resetToCenter}
                     tabIndex={0}
-                    className="hidden md:block w-1 cursor-col-resize hover:bg-primary/50 bg-border/60 transition-colors"
+                    className="hidden md:block w-1 touch-none cursor-col-resize hover:bg-primary/50 bg-border/60 transition-colors"
                     // A focusable separator carrying aria-valuenow is the
                     // ARIA splitter pattern; <hr> is a thematic break and
                     // can take neither focus nor a value.
@@ -512,12 +435,11 @@ export default function MarkdownPreviewerPage() {
                   {/* Mobile drag handle (horizontal / stacked panels) */}
                   <Hint label="Drag to resize panels, double-click to reset to center">
                     <div
-                    onMouseDown={startDragVertical}
-                    onTouchStart={startTouchVertical}
+                    {...splitHandle('y')}
                     onKeyDown={handleResizerKeyDownVertical}
                     onDoubleClick={resetToCenter}
                     tabIndex={0}
-                    className="md:hidden h-2 cursor-row-resize hover:bg-primary/50 bg-border/60 transition-colors"
+                    className="md:hidden h-2 touch-none cursor-row-resize hover:bg-primary/50 bg-border/60 transition-colors"
                     // A focusable separator carrying aria-valuenow is the
                     // ARIA splitter pattern; <hr> is a thematic break and
                     // can take neither focus nor a value.

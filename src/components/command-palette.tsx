@@ -119,6 +119,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
       if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setShortcutsOpen(false)
+        setFiles([])
         setPaletteOpen((o) => !o)
         return
       }
@@ -134,6 +135,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
       } else if (e.key === '?') {
         e.preventDefault()
         setPaletteOpen(false)
+        setFiles([])
         setShortcutsOpen(true)
       }
     }
@@ -168,6 +170,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
         onFiles={setFiles}
         onShowShortcuts={() => {
           setPaletteOpen(false)
+          setFiles([])
           setShortcutsOpen(true)
         }}
       />

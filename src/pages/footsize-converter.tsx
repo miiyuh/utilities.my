@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { StickyColumn } from '@/components/sticky-column';
 import { SIZES, matchLength, type Category, type SizeSystem } from '@/lib/shoe-sizes';
 import { cn } from '@/lib/utils';
+import { useToolSettings } from '@/hooks/use-tool-settings';
 
 type Source = 'length' | SizeSystem;
 
@@ -32,6 +33,7 @@ const SOURCES: { id: Source; label: string }[] = [
 const SYSTEM_NAMES: Record<SizeSystem, string> = { uk: 'UK', eu: 'EU', us: 'US' };
 
 export default function FootSizeConverterPage() {
+  const { formatNumber } = useToolSettings();
   const [category, setCategory] = useState<Category>('men');
   const [source, setSource] = useState<Source>('uk');
   // The chosen row (when starting from a size) and the typed foot length.
@@ -63,7 +65,7 @@ export default function FootSizeConverterPage() {
         { id: 'uk', label: 'UK', value: active.uk },
         { id: 'eu', label: 'EU', value: active.eu },
         { id: 'us', label: 'US', value: active.us },
-        { id: 'length', label: 'Foot length', value: `${active.cm} cm` },
+        { id: 'length', label: 'Foot length', value: `${formatNumber(active.cm)} cm` },
       ]
     : [];
 
@@ -138,7 +140,7 @@ export default function FootSizeConverterPage() {
                           </dl>
                           {lengthMatch?.between && (
                             <p className="mt-3 text-xs text-muted-foreground">
-                              {Number(length).toLocaleString()} cm falls between sizes, so this is the next size up. If you're between sizes, the larger one usually fits better.
+                              {formatNumber(Number(length))} cm falls between sizes, so this is the next size up. If you're between sizes, the larger one usually fits better.
                             </p>
                           )}
                           {lengthMatch?.beyond && (
@@ -210,7 +212,7 @@ export default function FootSizeConverterPage() {
                               </td>
                               <td className="py-2 pr-3">{r.eu}</td>
                               <td className="py-2 pr-3">{r.us}</td>
-                              <td className="py-2 text-muted-foreground">{r.cm} cm</td>
+                              <td className="py-2 text-muted-foreground">{formatNumber(r.cm)} cm</td>
                             </tr>
                           );
                         })}

@@ -1,5 +1,5 @@
 import { ClearButton } from '@/components/ui/clear-button';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { PageIntro } from '@/components/page-intro';
 import { ToolMethodology } from '@/components/tool-methodology';
 import { StickyColumn } from '@/components/sticky-column';
 import { shuffleInPlace } from '@/lib/random';
+import { wheelItems, wheelLinkList, wheelLinkValue, withoutWinner } from '@/lib/wheel-list';
 import { useFileIntake } from '@/hooks/use-file-intake';
 import { toolAccepts } from '@/lib/tools';
 const DEFAULT_ITEMS = [
@@ -30,56 +31,89 @@ const PRESETS: Record<string,string[]> = {
   "Numbers 1-10": Array.from({length:10},(_,i)=> String(i+1)),
 };
 
+interface Wheel {
+  itemsInput: string;
+  winners: string[];
+  removeAfterWin: boolean;
+  trimLines: boolean;
+  removeDuplicates: boolean;
+}
+
+/** Your saved wheel, or the default one. */
+function savedWheel(): Wheel {
+  const wheel: Wheel = { itemsInput: DEFAULT_ITEMS.join("\n"), winners: [], removeAfterWin: false, trimLines: true, removeDuplicates: false };
+  try {
+    const on = (key: string, fallback: boolean) => {
+      const saved = localStorage.getItem(key);
+      return saved ? saved === '1' : fallback;
+    };
+    // An empty list is a saved list too: you cleared it.
+    wheel.itemsInput = localStorage.getItem('spinwheel.items') ?? wheel.itemsInput;
+    wheel.removeAfterWin = on('spinwheel.removeAfterWin', wheel.removeAfterWin);
+    wheel.trimLines = on('spinwheel.trimLines', wheel.trimLines);
+    wheel.removeDuplicates = on('spinwheel.removeDuplicates', wheel.removeDuplicates);
+    const winners: unknown = JSON.parse(localStorage.getItem('spinwheel.winners') ?? '[]');
+    if (Array.isArray(winners)) wheel.winners = winners.map(String);
+  } catch {
+    // Storage is blocked or damaged: start from what could be read.
+  }
+  return wheel;
+}
+
+function saveWheel(wheel: Wheel) {
+  try {
+    localStorage.setItem('spinwheel.items', wheel.itemsInput);
+    localStorage.setItem('spinwheel.winners', JSON.stringify(wheel.winners));
+    localStorage.setItem('spinwheel.removeAfterWin', wheel.removeAfterWin ? '1' : '0');
+    localStorage.setItem('spinwheel.trimLines', wheel.trimLines ? '1' : '0');
+    localStorage.setItem('spinwheel.removeDuplicates', wheel.removeDuplicates ? '1' : '0');
+  } catch {
+    // Storage is blocked or full: the wheel still works for this visit.
+  }
+}
+
 export default function SpinTheWheelPage() {
   const { toast } = useToast();
-  const [searchParams] = useSearchParams();
-  const [itemsInput, setItemsInput] = useState(DEFAULT_ITEMS.join("\n"));
-  const [winners, setWinners] = useState<string[]>([]);
-  const [removeAfterWin, setRemoveAfterWin] = useState(false);
-  const [trimLines, setTrimLines] = useState(true);
-  const [removeDuplicates, setRemoveDuplicates] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [initial] = useState(() => {
+    const shared = searchParams.get('items');
+    return shared ? { ...savedWheel(), itemsInput: wheelLinkList(shared), winners: [], shared: true } : { ...savedWheel(), shared: false };
+  });
+  /** True while showing a list from a link. Nothing is saved then, so your own wheel is kept. */
+  const [shared, setShared] = useState(initial.shared);
+  const [itemsInput, setItemsInput] = useState(initial.itemsInput);
+  const [winners, setWinners] = useState<string[]>(initial.winners);
+  const [removeAfterWin, setRemoveAfterWin] = useState(initial.removeAfterWin);
+  const [trimLines, setTrimLines] = useState(initial.trimLines);
+  const [removeDuplicates, setRemoveDuplicates] = useState(initial.removeDuplicates);
 
-  const items = useMemo(()=>{
-    let arr = itemsInput.split("\n");
-    if (trimLines) arr = arr.map(s=> s.trim());
-    arr = arr.filter(Boolean);
-    if (removeDuplicates) {
-      const seen = new Set<string>();
-      arr = arr.filter(l=>{ const k=l.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true;});
+  const items = useMemo(() => wheelItems(itemsInput, { trim: trimLines, dedupe: removeDuplicates }), [itemsInput, trimLines, removeDuplicates]);
+
+  useEffect(() => {
+    if (!shared) saveWheel({ itemsInput, winners, removeAfterWin, trimLines, removeDuplicates });
+  }, [shared, itemsInput, winners, removeAfterWin, trimLines, removeDuplicates]);
+
+  /** The wait before a winner leaves the list. */
+  const removal = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Changes to give a fresh wheel, which drops a spin still running. */
+  const [wheelId, setWheelId] = useState(0);
+
+  /** Leaves the shared list: keeps it as your own, or goes back to the wheel you had. */
+  const leaveShared = (keep: boolean) => {
+    if (!keep) {
+      // A spin or removal under way belongs to the shared list, not to yours.
+      clearTimeout(removal.current);
+      setWheelId((id) => id + 1);
+      const own = savedWheel();
+      setItemsInput(own.itemsInput);
+      setWinners(own.winners);
+      setRemoveAfterWin(own.removeAfterWin);
+      setTrimLines(own.trimLines);
+      setRemoveDuplicates(own.removeDuplicates);
     }
-    return arr;
-  }, [itemsInput, trimLines, removeDuplicates]);
-
-  // Load from URL or localStorage on mount
-  useEffect(()=>{
-    const fromUrl = searchParams?.get('items');
-    if (fromUrl) {
-      try {
-        const decoded = decodeURIComponent(fromUrl);
-        const byLines = decoded.includes('\n') ? decoded : decoded.split(',').join('\n');
-        setItemsInput(byLines);
-      } catch {}
-    } else {
-      const saved = localStorage.getItem('spinwheel.items');
-      if (saved) setItemsInput(saved);
-      const savedW = localStorage.getItem('spinwheel.winners');
-      if (savedW) try { setWinners(JSON.parse(savedW)); } catch {}
-      const savedR = localStorage.getItem('spinwheel.removeAfterWin');
-      if (savedR) setRemoveAfterWin(savedR==='1');
-      const savedT = localStorage.getItem('spinwheel.trimLines');
-      if (savedT) setTrimLines(savedT==='1');
-      const savedD = localStorage.getItem('spinwheel.removeDuplicates');
-      if (savedD) setRemoveDuplicates(savedD==='1');
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Persist
-  useEffect(()=>{ localStorage.setItem('spinwheel.items', itemsInput); }, [itemsInput]);
-  useEffect(()=>{ localStorage.setItem('spinwheel.winners', JSON.stringify(winners)); }, [winners]);
-  useEffect(()=>{ localStorage.setItem('spinwheel.removeAfterWin', removeAfterWin?'1':'0'); }, [removeAfterWin]);
-  useEffect(()=>{ localStorage.setItem('spinwheel.trimLines', trimLines?'1':'0'); }, [trimLines]);
-  useEffect(()=>{ localStorage.setItem('spinwheel.removeDuplicates', removeDuplicates?'1':'0'); }, [removeDuplicates]);
+    setShared(false);
+    setSearchParams({}, { replace: true });
+  };
 
   const handleSpin = (winner: string) => {
     // Add winner to history
@@ -94,15 +128,8 @@ export default function SpinTheWheelPage() {
 
     // Remove winner if option is enabled
     if (removeAfterWin) {
-      setTimeout(() => {
-        setItemsInput((prev) => {
-          const arr = prev.split("\n").map((l) => l.trim());
-          const index = arr.indexOf(winner);
-          if (index > -1) {
-            arr.splice(index, 1);
-          }
-          return arr.join("\n");
-        });
+      removal.current = setTimeout(() => {
+        setItemsInput((prev) => withoutWinner(prev, winner, { trim: trimLines, dedupe: removeDuplicates }));
       }, 1500); // Delay to allow celebration to finish
     }
   };
@@ -187,10 +214,13 @@ export default function SpinTheWheelPage() {
     a.href=url; a.download='wheel-winners.csv'; a.click(); URL.revokeObjectURL(url);
   };
   const handleShare = async () => {
-    const encoded = encodeURIComponent(items.join(','));
-    const url = `${window.location.origin}${window.location.pathname}?items=${encoded}`;
-    await navigator.clipboard.writeText(url);
-    toast({ title: 'Share link copied', description: 'Anyone with the link will see your list preloaded.' });
+    const url = `${window.location.origin}${window.location.pathname}?items=${encodeURIComponent(wheelLinkValue(items))}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: 'Share link copied', description: 'Anyone with the link will see your list preloaded.' });
+    } catch {
+      toast({ title: "Couldn't copy the link", description: 'Your browser blocked copying.', variant: 'destructive' });
+    }
   };
 
   return (
@@ -205,6 +235,24 @@ export default function SpinTheWheelPage() {
           <div className="mx-auto w-full max-w-7xl space-y-8">
             {/* Big heading */}
             <PageIntro title="Spin the Wheel">Can&apos;t decide? Add your options and let the wheel pick one, fairly.</PageIntro>
+
+            {shared && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm">
+                <p>This list came from a link. Your own wheel is still saved.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => leaveShared(false)}>Back to my wheel</Button>
+                  <ClearButton
+                    onClear={() => leaveShared(true)}
+                    hasContent
+                    label="Keep this list"
+                    icon={Download}
+                    confirmTitle="Replace your own wheel?"
+                    confirmDescription="This list takes the place of the one you saved, and your winner history is cleared."
+                    confirmLabel="Replace"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Main Content */}
             <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
@@ -224,7 +272,8 @@ export default function SpinTheWheelPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="flex justify-center items-center w-full">
-                      <SpinWheel 
+                      <SpinWheel
+                        key={wheelId}
                         items={items}
                         onSpin={handleSpin}
                         disabled={items.length < 2}

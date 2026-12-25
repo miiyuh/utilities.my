@@ -191,12 +191,17 @@ export function GlobeClock({ zones, view, mode, now, use24h, onToggleCity }: Glo
     if (view !== 'globe') return;
     dragStartRef.current = { x: e.clientX, y: e.clientY, rotation };
     setDragging(true);
-    svgRef.current?.setPointerCapture(e.pointerId);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
     const drag = dragStartRef.current;
     if (!drag) return;
+    // Take the pointer only once it moves. Taken on press, a plain tap would land on
+    // the globe itself, never on the city or timezone under it.
+    if (!svgRef.current?.hasPointerCapture(e.pointerId)) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      svgRef.current?.setPointerCapture(e.pointerId);
+    }
     const globeRadius = Math.min(width, height) / 2 - 8;
     const degreesPerPixel = 70 / globeRadius;
     const lambda = drag.rotation[0] + (e.clientX - drag.x) * degreesPerPixel;
@@ -208,7 +213,7 @@ export function GlobeClock({ zones, view, mode, now, use24h, onToggleCity }: Glo
     if (!dragStartRef.current) return;
     dragStartRef.current = null;
     setDragging(false);
-    svgRef.current?.releasePointerCapture(e.pointerId);
+    if (svgRef.current?.hasPointerCapture(e.pointerId)) svgRef.current.releasePointerCapture(e.pointerId);
   };
 
   // --- helpers ----------------------------------------------------------------

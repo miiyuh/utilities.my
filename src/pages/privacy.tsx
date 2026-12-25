@@ -3,7 +3,7 @@ import { MarkdownPage } from '@/components/markdown/markdown-page';
 
 const PRIVACY_CONTENT = `# Privacy Policy
 
-*Last Updated: 2026-12-19*
+*Last Updated: 2026-12-25*
 
 utilities.my is a collection of free tools that run in your browser. This policy explains what happens to your data when you use them. The short version: what you type, upload or calculate stays on your device, and the only things that leave it are anonymous visit statistics, the requests your browser makes to load the site, and the tweet links you give the Twitter Video/GIF Downloader.
 
@@ -17,7 +17,8 @@ Every tool does its work inside your browser. Text you convert, images you resiz
 
 Some tools save things in your browser's local storage so they are still there next time. This data never leaves your device, and we cannot see it. It includes:
 
-- **Preferences**: light or dark theme, your Settings choices (date, time and number formats), and the newest "What's new" update you've opened
+- **Preferences**: light or dark theme, your Settings choices (date, time and number formats), your Accessibility choices (such as font, text size and motion), and the newest "What's new" update you've opened
+- **Recent tools**: the tools you opened last, shown first in search
 - **Tool drafts and lists**: for example the text in Text Statistics, your Markdown Previewer document, your Spin the Wheel items and winners, your pinned World Clock and Timezone Converter cities, your BMI measurements, and your recent colours in the Colour Picker
 - **Tool options**: for example the Unix timestamp display format, and Palang IC's wording and watermark style
 

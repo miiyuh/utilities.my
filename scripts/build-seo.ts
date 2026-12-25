@@ -137,7 +137,8 @@ function pageFor(shell: string, route: RouteSeo) {
   if (!ROOT_BLOCK.test(shell)) {
     throw new Error('index.html is missing its <!-- ROOT:START --> / <!-- ROOT:END --> markers')
   }
-  return shell.replace(SEO_BLOCK, headFor(route)).replace(ROOT_BLOCK, bodyFor(route))
+  // Functions, because `$&` and the like mean something in a replacement string.
+  return shell.replace(SEO_BLOCK, () => headFor(route)).replace(ROOT_BLOCK, () => bodyFor(route))
 }
 
 function sitemap(lastmod: string) {

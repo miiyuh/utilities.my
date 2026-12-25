@@ -579,6 +579,9 @@ export default function TwitterVideoGifDownloaderPage() {
   const find = useCallback(async (input: string) => {
     const id = parsePostId(input);
     if (!id) {
+      // Stop a lookup still running, or its result would replace this message.
+      request.current?.abort();
+      lastId.current = null;
       setLookup({ state: 'error', message: 'That doesn’t look like a tweet link. It should look like twitter.com/name/status/123… or x.com/name/status/123…' });
       return;
     }
@@ -591,6 +594,8 @@ export default function TwitterVideoGifDownloaderPage() {
       // No referrer: only the tweet's number goes to the server, not this page's address.
       const response = await fetch(`/api/twitter-post?id=${id}`, { signal: controller.signal, referrerPolicy: 'no-referrer' });
       const body: unknown = await response.json().catch(() => null);
+      // Stopped while the answer was still arriving: whatever stopped it has already updated the page.
+      if (controller.signal.aborted) return;
       const error = body && typeof body === 'object' && 'error' in body ? String(body.error) : null;
       if (!response.ok || !body || error) throw new Error(error ?? 'Twitter didn’t answer. Try again in a moment.');
       const post = body as XPost;

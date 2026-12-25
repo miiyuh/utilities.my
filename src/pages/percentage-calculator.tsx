@@ -54,7 +54,7 @@ export default function PercentageCalculatorPage() {
     const newVal = parseFloat(percentChange.newValue);
     if (isNaN(orig) || isNaN(newVal) || orig === 0) return null;
     const change = newVal - orig;
-    return { percent: (change / orig) * 100, change };
+    return { percent: (change / Math.abs(orig)) * 100, change };
   }, [percentChange]);
 
   const adjustResult = React.useMemo(() => {
@@ -300,7 +300,7 @@ export default function PercentageCalculatorPage() {
                           <div className="flex items-center gap-3">
                             <PlusCircle className="h-5 w-5 text-muted-foreground shrink-0" aria-hidden />
                             <div>
-                              <div className="text-xs text-muted-foreground mb-0.5">Increase by {adjustByPercent.percent}%</div>
+                              <div className="text-xs text-muted-foreground mb-0.5">Increase by {g(adjustByPercent.percent)}%</div>
                               <div className="text-2xl font-medium text-foreground tabular-nums">{fmt(adjustResult.increase)}</div>
                             </div>
                             <div className="ml-auto">
@@ -312,7 +312,7 @@ export default function PercentageCalculatorPage() {
                           <div className="flex items-center gap-3">
                             <MinusCircle className="h-5 w-5 text-muted-foreground shrink-0" aria-hidden />
                             <div>
-                              <div className="text-xs text-muted-foreground mb-0.5">Decrease by {adjustByPercent.percent}%</div>
+                              <div className="text-xs text-muted-foreground mb-0.5">Decrease by {g(adjustByPercent.percent)}%</div>
                               <div className="text-2xl font-medium text-foreground tabular-nums">{fmt(adjustResult.decrease)}</div>
                             </div>
                             <div className="ml-auto">
