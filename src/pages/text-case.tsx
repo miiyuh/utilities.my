@@ -138,7 +138,8 @@ export default function TextCaseConverterPage() {
                           </p>
                         </div>
                         <CopyButton
-                          value={() => results.get(c.id) ?? ''}
+                          // The results can trail the text by a moment, but a copy never does.
+                          value={() => (source === text ? results : convertAll(text, opts)).get(c.id) ?? ''}
                           label=""
                           size="icon-sm"
                           variant="ghost"
