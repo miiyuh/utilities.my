@@ -1,5 +1,5 @@
 import { ClearButton } from '@/components/ui/clear-button';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -93,9 +93,17 @@ export default function SpinTheWheelPage() {
     if (!shared) saveWheel({ itemsInput, winners, removeAfterWin, trimLines, removeDuplicates });
   }, [shared, itemsInput, winners, removeAfterWin, trimLines, removeDuplicates]);
 
+  /** The wait before a winner leaves the list. */
+  const removal = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Changes to give a fresh wheel, which drops a spin still running. */
+  const [wheelId, setWheelId] = useState(0);
+
   /** Leaves the shared list: keeps it as your own, or goes back to the wheel you had. */
   const leaveShared = (keep: boolean) => {
     if (!keep) {
+      // A spin or removal under way belongs to the shared list, not to yours.
+      clearTimeout(removal.current);
+      setWheelId((id) => id + 1);
       const own = savedWheel();
       setItemsInput(own.itemsInput);
       setWinners(own.winners);
@@ -120,7 +128,7 @@ export default function SpinTheWheelPage() {
 
     // Remove winner if option is enabled
     if (removeAfterWin) {
-      setTimeout(() => {
+      removal.current = setTimeout(() => {
         setItemsInput((prev) => withoutWinner(prev, winner, { trim: trimLines, dedupe: removeDuplicates }));
       }, 1500); // Delay to allow celebration to finish
     }
@@ -264,7 +272,8 @@ export default function SpinTheWheelPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="flex justify-center items-center w-full">
-                      <SpinWheel 
+                      <SpinWheel
+                        key={wheelId}
                         items={items}
                         onSpin={handleSpin}
                         disabled={items.length < 2}

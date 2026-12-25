@@ -3,7 +3,7 @@ import { MarkdownPage } from '@/components/markdown/markdown-page';
 
 const TERMS_CONTENT = `# Terms of Service
 
-*Last Updated: 2026-10-01*
+*Last Updated: 2026-12-25*
 
 These terms apply to your use of utilities.my. By using the site, you agree to them. If you don't agree, please don't use the site.
 

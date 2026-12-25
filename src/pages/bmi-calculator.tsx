@@ -142,7 +142,7 @@ export default function BmiCalculatorPage() {
   React.useEffect(() => {
     const data = JSON.stringify({ unitSystem, standard, heightCm, weightKg, heightFt, heightIn, weightLb });
     if (initial.shared && linkedRef.current === null && !editedRef.current) linkedRef.current = data;
-    if (data === linkedRef.current) return;
+    if (!editedRef.current && data === linkedRef.current) return;
     editedRef.current = true;
     try { localStorage.setItem(STORAGE_KEY, data); } catch {}
   }, [initial.shared, unitSystem, standard, heightCm, weightKg, heightFt, heightIn, weightLb]);
