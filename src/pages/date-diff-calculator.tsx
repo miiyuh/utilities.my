@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Calendar as CalendarIcon, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { Sidebar, SidebarInset } from "@/components/ui/sidebar";
 import { SidebarContent } from "@/components/sidebar-content";
-import { format, differenceInYears, differenceInMonths, differenceInDays, differenceInHours, differenceInMinutes, differenceInSeconds, isValid, startOfDay, addYears, addMonths, addDays, addHours, addMinutes, addWeeks } from 'date-fns';
+import { format, differenceInYears, differenceInMonths, differenceInDays, differenceInHours, differenceInMinutes, differenceInSeconds, isValid, startOfDay, startOfMinute, addYears, addMonths, addDays, addHours, addMinutes, addWeeks } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -207,9 +207,10 @@ export default function DateDiffCalculatorPage() {
       return { diffResult: null, error: 'Invalid dates. Please ensure both dates are valid.' };
     }
 
-    // Effective dates (strip time if not included)
-    const effectiveStart = includeTime ? startDate : startOfDay(startDate);
-    const effectiveEnd = includeTime ? endDate : startOfDay(endDate);
+    // Compare only what the pickers show: whole minutes, or whole days without a time.
+    const shown = includeTime ? startOfMinute : startOfDay;
+    const effectiveStart = shown(startDate);
+    const effectiveEnd = shown(endDate);
 
     if (effectiveEnd < effectiveStart) {
       return { diffResult: null, error: 'Invalid range. End date must be after start date.' };
@@ -332,8 +333,8 @@ export default function DateDiffCalculatorPage() {
                     <div className="flex items-center justify-between mb-1.5">
                       <Label htmlFor="startDateInput">Start Date {includeTime && "& Time"}</Label>
                       <div className="flex gap-1">
-                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[10px] px-1.5" onClick={() => handleQuickSelect('today', true)}>Today</Button>
-                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[10px] px-1.5" onClick={() => handleQuickSelect('tomorrow', true)}>Tomorrow</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[11px] px-1.5" onClick={() => handleQuickSelect('today', true)}>Today</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[11px] px-1.5" onClick={() => handleQuickSelect('tomorrow', true)}>Tomorrow</Button>
                       </div>
                     </div>
                     <Popover open={isStartOpen} onOpenChange={setIsStartOpen}>
@@ -364,9 +365,9 @@ export default function DateDiffCalculatorPage() {
                     <div className="flex items-center justify-between mb-1.5">
                       <Label htmlFor="endDateInput">End Date {includeTime && "& Time"}</Label>
                       <div className="flex gap-1">
-                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[10px] px-1.5" onClick={() => handleQuickSelect('next-week', false)}>+1W</Button>
-                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[10px] px-1.5" onClick={() => handleQuickSelect('next-month', false)}>+1M</Button>
-                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[10px] px-1.5" onClick={() => handleQuickSelect('next-year', false)}>+1Y</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[11px] px-1.5" onClick={() => handleQuickSelect('next-week', false)}>+1W</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[11px] px-1.5" onClick={() => handleQuickSelect('next-month', false)}>+1M</Button>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 text-[11px] px-1.5" onClick={() => handleQuickSelect('next-year', false)}>+1Y</Button>
                       </div>
                     </div>
                     <Popover open={isEndOpen} onOpenChange={setIsEndOpen}>
@@ -427,7 +428,7 @@ export default function DateDiffCalculatorPage() {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div className="space-y-2">
-                          <h4 className="text-sm font-medium text-muted-foreground mb-3 uppercase tracking-wider">Breakdown</h4>
+                          <h4 className="text-sm font-medium text-muted-foreground mb-3">Breakdown</h4>
                           {breakdownRows.map((r) => (
                             <div
                               key={r.label}
@@ -442,7 +443,7 @@ export default function DateDiffCalculatorPage() {
                         </div>
 
                         <div className="space-y-2">
-                          <h4 className="text-sm font-medium text-muted-foreground mb-3 uppercase tracking-wider">Totals</h4>
+                          <h4 className="text-sm font-medium text-muted-foreground mb-3">Totals</h4>
                           {totalRows.map((r) => (
                             <div
                               key={r.label}

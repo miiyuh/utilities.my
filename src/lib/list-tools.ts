@@ -24,9 +24,9 @@ export const splitLines = (text: string) => (text === '' ? [] : text.replace(/\r
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
-/** The first number in a line: "RM 1,250.50 total" → 1250.5. */
+/** The first number in a line: "RM 1,250.50 total" → 1250.5. A hyphen after a letter or digit isn't a minus sign: "item-10" → 10. */
 export function firstNumber(line: string): number | null {
-  const m = line.match(/-?\d[\d,]*(?:\.\d+)?/)
+  const m = line.match(/(?:(?<![\p{L}\p{N}])-)?\d[\d,]*(?:\.\d+)?/u)
   if (!m) return null
   const n = Number(m[0].replace(/,/g, ''))
   return Number.isFinite(n) ? n : null
@@ -44,6 +44,11 @@ export function sortLines(lines: string[], o: SortOptions): Result {
   const delimiter = o.delimiter || detectDelimiter(lines)
   const cell = (l: string) => (l.split(delimiter)[o.column - 1] ?? '').trim()
 
+  // A column counts as numbers ("RM 2", "RM 10") when at least half of its filled
+  // cells have one. The rest, such as a heading, go last, like lines without a number.
+  const cells = o.by === 'column' ? lines.map(cell).filter(Boolean) : []
+  const numericColumn = cells.filter((c) => firstNumber(c) != null).length * 2 >= cells.length
+
   const compare = (a: string, b: string): number => {
     switch (o.by) {
       case 'number': {
@@ -58,10 +63,12 @@ export function sortLines(lines: string[], o: SortOptions): Result {
       case 'column': {
         const x = cell(a)
         const y = cell(b)
-        // Amounts with labels ("RM 2", "RM 10") compare by their numbers when both cells have one.
-        const nx = firstNumber(x)
-        const ny = firstNumber(y)
-        if (nx != null && ny != null && nx !== ny) return (nx - ny) * dir
+        if (numericColumn) {
+          const nx = firstNumber(x)
+          const ny = firstNumber(y)
+          if (nx != null && ny != null && nx !== ny) return (nx - ny) * dir
+          if ((nx == null) !== (ny == null)) return nx == null ? 1 : -1
+        }
         return collator.compare(x, y) * dir
       }
       default:

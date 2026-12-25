@@ -83,7 +83,7 @@ export const METHODOLOGY: Method[] = [
     formulas: [
       'X% of Y = X ÷ 100 × Y',
       'X is what % of Y = X ÷ Y × 100',
-      '% change = (new − original) ÷ original × 100',
+      '% change = (new − original) ÷ |original| × 100',
       'increase / decrease = value ± value × p ÷ 100',
     ],
     sources: [],
@@ -231,7 +231,7 @@ export const METHODOLOGY: Method[] = [
     summary:
       'The winner is picked first, with every option equally likely, and the wheel then spins to land on it. Shuffle uses the unbiased Fisher–Yates algorithm.',
     notes: [
-      'Randomness comes from your browser\'s secure generator, crypto.getRandomValues(), with rejection sampling so no option is favoured. It is fair enough for real draws, but nothing is recorded, so for an official draw use a process others can witness or audit.',
+      'Randomness comes from your browser\'s secure generator, crypto.getRandomValues(), with rejection sampling so no option is favoured. Nothing is recorded, though, so for a draw with real stakes use a process others can witness or audit.',
     ],
     sources: [
       { label: 'MDN: Crypto.getRandomValues()', url: 'https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues' },
@@ -303,6 +303,20 @@ export const METHODOLOGY: Method[] = [
     sources: [
       { label: 'ISO/IEC 7810:2019, Identification cards: physical characteristics', url: 'https://www.iso.org/standard/70483.html' },
       { label: 'MKN: Kad pengenalan, tips penjagaan dan palang salinan', url: 'https://www.mkn.gov.my/web/ms/2022/08/14/kad-pengenalan-tips-penjagaan-dan-palang-salinan/' },
+    ],
+  },
+  {
+    path: '/twitter-video-gif-downloader',
+    summary:
+      "Twitter lets only its own pages read a tweet's details from a browser, so this tool asks Twitter's public embed service for the tweet through a small function on our server. When Twitter refuses, as it often does for servers, the function asks FxTwitter, a public service that reads tweets for link previews, and gets the same media links. That function passes back the tweet's media links and keeps nothing. Your browser then downloads the files straight from Twitter's servers.",
+    notes: [
+      'Videos come in every size Twitter offers, largest first. The sizes shown are estimates from the bitrate Twitter reports.',
+      'Twitter stores GIFs as short, silent MP4 videos. Making a GIF draws that video frame by frame on your device at the frame rate and width you choose, then reduces each frame to a palette of up to 256 colours. Fewer colours and frames make a smaller file. Up to 30 seconds can go into one GIF; for a longer video, pick the part you want.',
+      'Photos are saved at their original size, the largest copy Twitter keeps.',
+      'Only public tweets work. Tweets from private accounts, and tweets Twitter shows only to signed-in people (often ones marked sensitive), can’t be read without an account.',
+    ],
+    sources: [
+      { label: 'gifenc (GIF encoder and colour quantiser)', url: 'https://github.com/mattdesl/gifenc' },
     ],
   },
   {

@@ -68,6 +68,9 @@ export function SpinWheel({ items, onSpin, disabled = false }: SpinWheelProps) {
     })
   }, [])
 
+  // A wheel that is gone has no winner, even if its short timer still fires.
+  React.useEffect(() => () => { pending.current = null }, [])
+
   const listKey = items.join('\n')
   const winnerIndex = winnerMark && winnerMark.list === listKey ? winnerMark.index : null
   const n = items.length

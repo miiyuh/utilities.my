@@ -110,7 +110,10 @@ export default function TimezoneConverterPage() {
       const anchor = dragAnchor.current;
       if (anchor == null) return;
       const idx = columnFromClientX(e.clientX);
-      setRange({ start: Math.min(anchor, idx), end: Math.max(anchor, idx) });
+      const start = Math.min(anchor, idx);
+      const end = Math.max(anchor, idx);
+      // Most moves stay in the same hour; keeping the old range then skips a redraw of every cell.
+      setRange((prev) => (prev?.start === start && prev.end === end ? prev : { start, end }));
     };
     const onUp = () => {
       setDragging(false);
@@ -314,7 +317,7 @@ Planned with utilities.my/timezone-converter`,
                       <div
                         key={h}
                         className={cn(
-                          'flex-1 text-center py-2 text-[10px] tabular-nums text-muted-foreground',
+                          'flex-1 text-center py-2 text-[11px] tabular-nums text-muted-foreground',
                           h === nowColumn && 'text-foreground font-semibold'
                         )}
                       >
@@ -340,7 +343,7 @@ Planned with utilities.my/timezone-converter`,
                             <Flag emoji={city?.flag} />
                             <span className="text-sm font-medium truncate">{zoneLabel(tz)}</span>
                             {idx === 0 && (
-                              <span className="text-[9px] uppercase tracking-wide text-primary font-semibold">Home</span>
+                              <span className="text-[11px] text-primary font-semibold">Home</span>
                             )}
                           </div>
                           {rangeStart && rangeEnd ? (
@@ -354,7 +357,7 @@ Planned with utilities.my/timezone-converter`,
                               <span className="shrink-0">GMT{gmtOffset(local)}</span>
                             </div>
                           )}
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                             <button aria-label="Move up" onClick={() => moveZone(tz, -1)} className="text-muted-foreground hover:text-foreground disabled:opacity-30" disabled={idx === 0}>
                               <CaretUp className="h-3 w-3" />
                             </button>
@@ -379,6 +382,11 @@ Planned with utilities.my/timezone-converter`,
                               onPointerDown={(e) => {
                                 e.preventDefault();
                                 startDrag(i);
+                              }}
+                              // Enter and Space arrive as a click with no pointer. Shift adds up to this hour.
+                              onClick={(e) => {
+                                if (e.detail !== 0) return;
+                                setRange(e.shiftKey && range ? { start: Math.min(range.start, i), end: Math.max(range.end, i) } : { start: i, end: i });
                               }}
                               className={cn(
                                 'flex-1 min-h-[3rem] flex flex-col items-center justify-center border-l border-l-border/50 text-xs tabular-nums transition-colors touch-none cursor-pointer',

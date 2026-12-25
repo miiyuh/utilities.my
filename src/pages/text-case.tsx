@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { TextAa, UploadSimple } from '@phosphor-icons/react';
 import { Sidebar, SidebarInset } from '@/components/ui/sidebar';
 import { SidebarContent } from '@/components/sidebar-content';
@@ -15,6 +15,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { StickyColumn } from '@/components/sticky-column';
 import { CASES, convertAll, type CaseOptions } from '@/lib/text-case';
 import { cn } from '@/lib/utils';
+import { useFileIntake } from '@/hooks/use-file-intake';
+import { toolAccepts } from '@/lib/tools';
+import { useToolSettings } from '@/hooks/use-tool-settings';
+import { useToast } from '@/hooks/use-toast';
 
 const EXAMPLE = 'Nasi lemak and teh tarik for the KL office';
 
@@ -25,15 +29,27 @@ const OPTIONS: { key: keyof CaseOptions; label: string; hint: string }[] = [
 ];
 
 export default function TextCaseConverterPage() {
+  const { formatNumber } = useToolSettings();
   const [text, setText] = useState('');
   const [opts, setOpts] = useState<CaseOptions>({ smartTitle: true, keepAcronyms: true, tidySpaces: true });
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const isEmpty = text.trim() === '';
-  const results = useMemo(() => convertAll(isEmpty ? EXAMPLE : text, opts), [text, isEmpty, opts]);
+  // Thirteen conversions of a long text take a while, so typing never waits for them.
+  const source = useDeferredValue(isEmpty ? EXAMPLE : text);
+  const results = useMemo(() => convertAll(source, opts), [source, opts]);
   const words = isEmpty ? 0 : text.trim().split(/\s+/).length;
 
   const importFile = async (file: File) => setText((await file.text()).replace(/\r\n?/g, '\n'));
+  const { toast } = useToast();
+  // Choose a file, or receive one from another tool, with the same checks everywhere.
+  const { open: chooseFile, inputProps: fileInputProps } = useFileIntake({
+    accepts: toolAccepts('/text-case'),
+    handoff: '/text-case',
+    onFiles: (files, problems) => {
+      if (files[0]) void importFile(files[0]);
+      else if (problems[0]) toast({ title: "Couldn't open that file", description: problems[0], variant: 'destructive' });
+    },
+  });
 
   return (
     <>
@@ -54,18 +70,8 @@ export default function TextCaseConverterPage() {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        ref={fileRef}
-                        type="file"
-                        accept=".txt,text/plain"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.currentTarget.files?.[0];
-                          if (f) void importFile(f);
-                          e.currentTarget.value = '';
-                        }}
-                      />
-                      <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                      <input {...fileInputProps} className="hidden" />
+                      <Button variant="outline" size="sm" onClick={chooseFile}>
                         <UploadSimple className="h-4 w-4" /> Open a .txt file
                       </Button>
                       <ClearButton
@@ -87,7 +93,7 @@ export default function TextCaseConverterPage() {
                         className="min-h-[200px] resize-y text-base sm:text-sm"
                       />
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        {words.toLocaleString()} {words === 1 ? 'word' : 'words'} · {text.length.toLocaleString()} characters
+                        {formatNumber(words, 0)} {words === 1 ? 'word' : 'words'} · {formatNumber(text.length, 0)} characters
                       </p>
                     </div>
                     <fieldset className="space-y-3">
@@ -134,7 +140,8 @@ export default function TextCaseConverterPage() {
                           </p>
                         </div>
                         <CopyButton
-                          value={() => results.get(c.id) ?? ''}
+                          // The results can trail the text by a moment, but a copy never does.
+                          value={() => (source === text ? results : convertAll(text, opts)).get(c.id) ?? ''}
                           label=""
                           size="icon-sm"
                           variant="ghost"

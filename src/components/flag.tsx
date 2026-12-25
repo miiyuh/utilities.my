@@ -25,9 +25,10 @@ export function flagCode(emoji: string | undefined): string | null {
  */
 export function Flag({ emoji, code, className }: { emoji?: string; code?: string; className?: string }) {
   const cc = (code ?? flagCode(emoji))?.toLowerCase() ?? null
-  const [failed, setFailed] = React.useState(false)
+  /** The flag that didn't load, so another one shown in the same place still gets a try. */
+  const [failed, setFailed] = React.useState<string | null>(null)
 
-  if (!cc || failed) {
+  if (!cc || failed === cc) {
     return <Globe aria-hidden className={cn('inline-block h-3.5 w-3.5 shrink-0 text-muted-foreground', className)} />
   }
   return (
@@ -39,7 +40,7 @@ export function Flag({ emoji, code, className }: { emoji?: string; code?: string
       height={14}
       loading="lazy"
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={() => setFailed(cc)}
       // Flags differ in shape (Switzerland 1:1, Qatar 2.5:1). A fixed slot keeps
       // labels aligned; object-contain shows each flag whole, pinned left. The
       // drop-shadow outlines the flag itself (not the slot) so white flags show.

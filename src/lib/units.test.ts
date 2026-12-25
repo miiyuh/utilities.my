@@ -89,3 +89,7 @@ describe('roundForDisplay', () => {
     expect(roundForDisplay(Number.NaN, 2, false)).toBe('')
   })
 })
+
+test('very large numbers keep their whole exponent', () => {
+  expect(Number(roundForDisplay(1.5e30, 4, false))).toBe(1.5e30)
+})

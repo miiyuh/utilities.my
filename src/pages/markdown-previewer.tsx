@@ -21,6 +21,8 @@ import { Switch } from '@/components/ui/switch';
 import { downloadBlob, isIOSOrSafari } from '@/lib/image-utils';
 
 import { ToolMethodology } from '@/components/tool-methodology';
+import { useFileIntake } from '@/hooks/use-file-intake';
+import { toolAccepts } from '@/lib/tools';
 // Fallback simple icons for actions not present in the icon set
 const CodeIconFallback = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg>
@@ -67,7 +69,7 @@ const EditorPane: React.FC<EditorPaneProps> = ({ markdownText, setMarkdownText, 
   return (
   <div className="flex flex-col h-full min-h-0 md:min-h-[400px]">
     <div className="flex items-center justify-between px-3 py-2 border-b bg-background/70">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Markdown</span>
+      <span className="text-xs font-medium text-muted-foreground">Markdown</span>
     </div>
     <Textarea
       value={markdownText}
@@ -82,7 +84,7 @@ const EditorPane: React.FC<EditorPaneProps> = ({ markdownText, setMarkdownText, 
 const PreviewPane: React.FC<{ htmlOutput: string }> = ({ htmlOutput }) => (
   <div className="flex flex-col h-full min-h-0 md:min-h-[400px]">
     <div className="flex items-center justify-between px-3 py-2 border-b bg-background/70">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Preview</span>
+      <span className="text-xs font-medium text-muted-foreground">Preview</span>
     </div>
     <div className="flex-1 overflow-auto p-4">
       <div className="markdown-preview" dangerouslySetInnerHTML={{ __html: htmlOutput }} />
@@ -172,10 +174,8 @@ export default function MarkdownPreviewerPage() {
   const [viewMode, setViewMode] = useState<'edit' | 'preview' | 'split'>('split');
   const [wrap, setWrap] = useState(true);
   const [panelRatio, setPanelRatio] = useState(0.5); // left pane width ratio in split mode
-  const draggingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const LS_KEY = 'markdown-previewer-content';
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
 
   // Keep the draft between visits. Blocked storage (a private window) just means it isn't kept.
@@ -221,6 +221,15 @@ export default function MarkdownPreviewerPage() {
     // Keep anything typed or cleared while the file was being read.
     setMarkdownText((current) => (current === before ? t : current));
   };
+  // Choose a file, or receive one from another tool, with the same checks everywhere.
+  const { open: chooseFile, inputProps: fileInputProps } = useFileIntake({
+    accepts: toolAccepts('/markdown-previewer'),
+    handoff: '/markdown-previewer',
+    onFiles: (files, problems) => {
+      if (files[0]) void openFile(files[0]);
+      else if (problems[0]) toast({ title: "Couldn't open that file", description: problems[0], variant: 'destructive' });
+    },
+  });
 
   /** The current Markdown as safe HTML, rendered on demand (the preview itself updates after a short delay). */
   const renderNow = () => DOMPurify.sanitize(marked.parse(markdownText) as string);
@@ -243,95 +252,20 @@ export default function MarkdownPreviewerPage() {
     }
   };
 
-  const startDrag = () => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: MouseEvent) => {
-      if (!draggingRef.current || !rect) return;
-      const x = ev.clientX - rect.left;
-      const containerWidth = rect.width;
-      
-      const minPanelWidth = containerWidth < 768 ? 150 : 200;
-      const minRatio = minPanelWidth / containerWidth;
-      const maxRatio = (containerWidth - minPanelWidth) / containerWidth;
-      
-      const ratio = Math.min(maxRatio, Math.max(minRatio, x / containerWidth));
-      setPanelRatio(ratio);
-    };
-    const handleUp = () => { draggingRef.current = false; window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
-  };
-
-  // Touch-based horizontal resize (for touch devices when panels are side-by-side)
-  const startTouch = (e: React.TouchEvent) => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    e.preventDefault();
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: TouchEvent) => {
-      if (!draggingRef.current || !rect || !ev.touches?.length) return;
-      const x = ev.touches[0].clientX - rect.left;
-      const containerWidth = rect.width;
-      const minPanelWidth = containerWidth < 768 ? 150 : 200;
-      const minRatio = minPanelWidth / containerWidth;
-      const maxRatio = (containerWidth - minPanelWidth) / containerWidth;
-      const ratio = Math.min(maxRatio, Math.max(minRatio, x / containerWidth));
-      setPanelRatio(ratio);
-    };
-    const handleEnd = () => {
-      draggingRef.current = false;
-      window.removeEventListener('touchmove', handleMove as EventListener);
-      window.removeEventListener('touchend', handleEnd);
-    };
-    window.addEventListener('touchmove', handleMove as EventListener, { passive: false });
-    window.addEventListener('touchend', handleEnd);
-  };
-
-  // Vertical resize for stacked panels (mobile)
-  const startDragVertical = () => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: MouseEvent) => {
-      if (!draggingRef.current || !rect) return;
-      const y = ev.clientY - rect.top;
-      const containerHeight = rect.height;
-      const minPanelHeight = 100;
-      const minRatio = minPanelHeight / containerHeight;
-      const maxRatio = 1 - minRatio;
-      const ratio = Math.min(maxRatio, Math.max(minRatio, y / containerHeight));
-      setPanelRatio(ratio);
-    };
-    const handleUp = () => { draggingRef.current = false; window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
-  };
-
-  const startTouchVertical = (e: React.TouchEvent) => {
-    if (viewMode !== 'split') return;
-    draggingRef.current = true;
-    e.preventDefault();
-    const rect = containerRef.current?.getBoundingClientRect();
-    const handleMove = (ev: TouchEvent) => {
-      if (!draggingRef.current || !rect || !ev.touches?.length) return;
-      const y = ev.touches[0].clientY - rect.top;
-      const containerHeight = rect.height;
-      const minPanelHeight = 100;
-      const minRatio = minPanelHeight / containerHeight;
-      const maxRatio = 1 - minRatio;
-      const ratio = Math.min(maxRatio, Math.max(minRatio, y / containerHeight));
-      setPanelRatio(ratio);
-    };
-    const handleEnd = () => {
-      draggingRef.current = false;
-      window.removeEventListener('touchmove', handleMove as EventListener);
-      window.removeEventListener('touchend', handleEnd);
-    };
-    window.addEventListener('touchmove', handleMove as EventListener, { passive: false });
-    window.addEventListener('touchend', handleEnd);
-  };
+  /** Drags the divider, with the mouse, a pen or a finger. */
+  const splitHandle = (axis: 'x' | 'y') => ({
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => e.currentTarget.setPointerCapture(e.pointerId),
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      const size = axis === 'x' ? rect.width : rect.height;
+      const smallest = axis === 'y' ? 100 : size < 768 ? 150 : 200;
+      const at = axis === 'x' ? e.clientX - rect.left : e.clientY - rect.top;
+      setPanelRatio(Math.min(1 - smallest / size, Math.max(smallest / size, at / size)));
+    },
+    // Keeps the drag from selecting text on its way.
+    onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
+  });
 
   const handleResizerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (viewMode !== 'split') return;
@@ -415,18 +349,8 @@ export default function MarkdownPreviewerPage() {
                 ))}
               </fieldset>
               <span className="mx-1 h-6 w-px bg-border" aria-hidden />
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".md,.markdown,.txt,text/markdown,text/plain"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.currentTarget.files?.[0];
-                  if (f) void openFile(f);
-                  e.currentTarget.value = '';
-                }}
-              />
-              <Button variant="outline" size="icon" onClick={() => fileRef.current?.click()} title="Open a .md file">
+              <input {...fileInputProps} className="hidden" />
+              <Button variant="outline" size="icon" onClick={chooseFile} title="Open a .md file">
                 <UploadSimple className="h-4 w-4" />
               </Button>
               <Button variant="outline" size="icon" onClick={() => void copyFormatted()} disabled={!markdownText.trim()} title="Copy formatted (for email and documents)">
@@ -482,7 +406,7 @@ export default function MarkdownPreviewerPage() {
                 </div>
               )}
               {viewMode === 'split' && (
-                <div className="flex flex-1 h-full w-full select-none flex-col md:flex-row">
+                <div className="flex flex-1 h-full w-full flex-col md:flex-row">
                   <div style={{flexBasis: `${panelRatio*100}%`}} className="min-h-[80px] md:min-h-[300px] min-w-[150px] md:min-w-[200px] md:max-w-[calc(100%-150px)] lg:max-w-[calc(100%-200px)] flex flex-col border-b md:border-b-0 md:border-r overflow-hidden">
                     <EditorPane markdownText={markdownText} setMarkdownText={setMarkdownText} wrap={wrap} />
                   </div>
@@ -490,12 +414,12 @@ export default function MarkdownPreviewerPage() {
                   {/* Drag handle: vertical on desktop only */}
                   <Hint label="Drag to resize panels, double-click to reset to center">
                     <div
-                    onMouseDown={startDrag}
-                    onTouchStart={startTouch}
+                    {...splitHandle('x')}
                     onKeyDown={handleResizerKeyDown}
                     onDoubleClick={resetToCenter}
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                     tabIndex={0}
-                    className="hidden md:block w-1 cursor-col-resize hover:bg-primary/50 bg-border/60 transition-colors"
+                    className="hidden md:block w-1 touch-none cursor-col-resize hover:bg-primary/50 bg-border/60 transition-colors"
                     // A focusable separator carrying aria-valuenow is the
                     // ARIA splitter pattern; <hr> is a thematic break and
                     // can take neither focus nor a value.
@@ -512,12 +436,12 @@ export default function MarkdownPreviewerPage() {
                   {/* Mobile drag handle (horizontal / stacked panels) */}
                   <Hint label="Drag to resize panels, double-click to reset to center">
                     <div
-                    onMouseDown={startDragVertical}
-                    onTouchStart={startTouchVertical}
+                    {...splitHandle('y')}
                     onKeyDown={handleResizerKeyDownVertical}
                     onDoubleClick={resetToCenter}
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                     tabIndex={0}
-                    className="md:hidden h-2 cursor-row-resize hover:bg-primary/50 bg-border/60 transition-colors"
+                    className="md:hidden h-2 touch-none cursor-row-resize hover:bg-primary/50 bg-border/60 transition-colors"
                     // A focusable separator carrying aria-valuenow is the
                     // ARIA splitter pattern; <hr> is a thematic break and
                     // can take neither focus nor a value.

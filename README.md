@@ -2,7 +2,7 @@
 
 ---
 
-Small browser tools for everyday jobs: converting images, units and time zones, checking text, and a few others. Everything runs in your browser. Nothing you enter or drop in is uploaded.
+Small browser tools for everyday jobs: converting images, units and time zones, checking text, and a few others. Everything runs in your browser. Nothing you enter or drop in is uploaded, and after your first visit the site works offline too.
 
 ## Tools
 
@@ -22,6 +22,7 @@ Small browser tools for everyday jobs: converting images, units and time zones, 
 **Images and documents**
 - **Image Converter**: convert between PNG, JPEG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF and ICO, with crop, rotate, flip and resize. Shows the file size before you download, can aim for a size you set, reads and removes metadata such as location, and handles many files at once as a ZIP
 - **Palang IC**: stamp a purpose across a MyKad copy so it can't be reused, then export it as an A4 PDF or PNG
+- **Twitter Video/GIF Downloader**: save the videos, GIFs and photos from a public tweet at the best quality, or turn a GIF or clip into a real .gif with your choice of frame rate, size, colours and length, then download it. The one tool that needs a server: it looks the tweet up through a small function that keeps nothing
 
 **Date and time**
 - **Unix Timestamp Converter**: epoch numbers to dates and back
@@ -83,8 +84,9 @@ Then open `http://localhost:5173`.
 | Command | What it does |
 |---------|--------------|
 | `bun run dev` | Start the dev server on port 5173 |
-| `bun run build` | Typecheck, build, then prerender each route's HTML, the sitemap and the social cards |
+| `bun run build` | Typecheck, build, then prerender each route's HTML, the sitemap and the social cards, and write the offline service worker (`dist/sw.js`) |
 | `bun run preview` | Serve the production build locally |
+| `bun run check` | Check types, lint errors and tests at the same time, with short output |
 | `bun run lint` | Run oxlint, including type-aware rules |
 | `bun run test` | Run the tests with bun test |
 | `bun run typecheck` | Check types for the app and the build scripts, using [tsc-rs](https://github.com/pingdotgg/ts-rust) |

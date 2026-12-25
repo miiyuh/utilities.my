@@ -1,6 +1,6 @@
 import { MorseChips, MorseReference } from '@/components/morse-reference';
 import { ClearButton } from '@/components/ui/clear-button';
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useDeferredValue, useState, useRef, useEffect, useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -17,6 +17,9 @@ import { PageHeader } from "@/components/page-header";
 import { PageIntro } from '@/components/page-intro';
 
 import { ToolMethodology } from '@/components/tool-methodology';
+import { useFileIntake } from '@/hooks/use-file-intake';
+import { toolAccepts } from '@/lib/tools';
+import { playbackSteps, stepUnits } from '@/lib/morse-playback';
 // Morse code alphabet
 const MORSE_CODE_MAP: { [key: string]: string } = {
   'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.', 'G': '--.', 'H': '....',
@@ -39,9 +42,6 @@ Object.keys(MORSE_CODE_MAP).forEach(key => {
 // Morse code timing constants (in milliseconds)
 const DOT_DURATION = 50;
 const DASH_DURATION = DOT_DURATION * 3;
-const SYMBOL_GAP = DOT_DURATION;
-const LETTER_GAP = DOT_DURATION * 3;
-const WORD_GAP = DOT_DURATION * 7;
 
 // Convert text to Morse code
 function textToMorse(text: string): string {
@@ -65,13 +65,15 @@ function morseToText(morse: string): string {
     .join(' ');
 }
 
+/** Playback is one of these, never two at once. */
+type PlayStatus = 'stopped' | 'playing' | 'paused';
+
 export default function MorseCodeGeneratorPage() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('text-to-morse');
   const [inputText, setInputText] = useState('');
   const [inputMorse, setInputMorse] = useState('');
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
+  const [status, setStatusState] = useState<PlayStatus>('stopped');
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [visualEnabled, setVisualEnabled] = useState(true);
   const [volume, setVolume] = useState(0.5);
@@ -82,9 +84,13 @@ export default function MorseCodeGeneratorPage() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const oscillatorRef = useRef<OscillatorNode | null>(null);
   const playTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isPlayingRef = useRef(false);
-  const isPausedRef = useRef(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // The timers that play each symbol outlive the render that started them, so
+  // they read the status and the sound settings from refs.
+  const statusRef = useRef<PlayStatus>('stopped');
+  const settingsRef = useRef({ speed, audioEnabled, visualEnabled, pitch, volume });
+  useEffect(() => {
+    settingsRef.current = { speed, audioEnabled, visualEnabled, pitch, volume };
+  });
   const visualRef = useRef<HTMLDivElement>(null);
   const pausedPositionRef = useRef(0);
   const morseSequenceRef = useRef<string>('');
@@ -103,17 +109,20 @@ export default function MorseCodeGeneratorPage() {
   );
 
   // Per-character pairs for the output chips (letter <-> code tooltips).
+  // Deferred, so typing doesn't wait while a long message redraws its chips.
+  const chipText = useDeferredValue(inputText);
+  const chipMorse = useDeferredValue(inputMorse);
   const textPairs = useMemo<[string, string][]>(
-    () => inputText.toUpperCase().split('').map((c) => (c === ' ' ? [' ', '/'] : [c, MORSE_CODE_MAP[c] ?? ''])),
-    [inputText]
+    () => chipText.toUpperCase().split('').map((c) => (c === ' ' ? [' ', '/'] : [c, MORSE_CODE_MAP[c] ?? ''])),
+    [chipText]
   );
   const morsePairs = useMemo<[string, string][]>(() => {
-    const words = inputMorse.trim().split(/\s*\/\s*|\s{2,}/).filter(Boolean);
+    const words = chipMorse.trim().split(/\s*\/\s*|\s{2,}/).filter(Boolean);
     return words.flatMap((word, wi) => {
       const letters = word.split(' ').filter(Boolean).map((code): [string, string] => [REVERSE_MORSE_CODE_MAP[code] ?? '?', code]);
       return wi < words.length - 1 ? [...letters, [' ', '/'] as [string, string]] : letters;
     });
-  }, [inputMorse]);
+  }, [chipMorse]);
 
   const handleReferencePick = (char: string, code: string) => {
     if (activeTab === 'text-to-morse') {
@@ -121,7 +130,13 @@ export default function MorseCodeGeneratorPage() {
     } else {
       setInputMorse((m) => (m && !/\s$/.test(m) ? `${m} ` : m) + code);
     }
-    if (!isPlayingRef.current) playMorseSequence(code);
+    // Only when nothing is playing or paused, so a paused message isn't lost.
+    if (statusRef.current === 'stopped') playMorseSequence(code);
+  };
+
+  const setStatus = (next: PlayStatus) => {
+    statusRef.current = next;
+    setStatusState(next);
   };
 
   // Play audio beep
@@ -131,26 +146,21 @@ export default function MorseCodeGeneratorPage() {
       if (!audioContextConstructor) return;
       audioContextRef.current = new audioContextConstructor();
     }
-    
+
     const audioContext = audioContextRef.current;
-    
-    if (oscillatorRef.current) {
-      oscillatorRef.current.stop();
-    }
-    
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
-    
+
     oscillator.type = 'sine';
-    oscillator.frequency.value = pitch;
-    gainNode.gain.value = volume;
-    
+    oscillator.frequency.value = settingsRef.current.pitch;
+    gainNode.gain.value = settingsRef.current.volume;
+
     oscillator.connect(gainNode);
     gainNode.connect(audioContext.destination);
-    
+
     oscillator.start();
     oscillator.stop(audioContext.currentTime + duration / 1000);
-    
+
     oscillatorRef.current = oscillator;
   };
 
@@ -164,111 +174,63 @@ export default function MorseCodeGeneratorPage() {
     }
   };
 
-  // Play a single Morse code symbol
+  // Play a single Morse code symbol, with the settings as they are right now.
   const playSymbol = (symbol: string, callback: () => void) => {
-    const adjustedDot = DOT_DURATION / speed;
-    const adjustedDash = DASH_DURATION / speed;
-    const adjustedGap = SYMBOL_GAP / speed;
-    
-    if (symbol === '.') {
-      if (audioEnabled) playBeep(adjustedDot);
-      if (visualEnabled) {
-        visualSignal(adjustedDot);
-      }
-      
-      playTimeoutRef.current = setTimeout(() => {
-        callback();
-      }, adjustedDot + adjustedGap);
-    } else if (symbol === '-') {
-      if (audioEnabled) playBeep(adjustedDash);
-      if (visualEnabled) {
-        visualSignal(adjustedDash);
-      }
-      
-      playTimeoutRef.current = setTimeout(() => {
-        callback();
-      }, adjustedDash + adjustedGap);
-    } else {
-      // Gap between symbols
-      playTimeoutRef.current = setTimeout(() => {
-        callback();
-      }, adjustedGap);
+    const now = settingsRef.current;
+    const length = symbol === '.' ? DOT_DURATION / now.speed : symbol === '-' ? DASH_DURATION / now.speed : 0;
+    if (length > 0) {
+      if (now.audioEnabled) playBeep(length);
+      if (now.visualEnabled) visualSignal(length);
     }
+    playTimeoutRef.current = setTimeout(callback, (stepUnits(symbol) * DOT_DURATION) / now.speed);
+  };
+
+  /** Stops the sound and light and the next scheduled symbol. */
+  const silence = () => {
+    if (playTimeoutRef.current) {
+      clearTimeout(playTimeoutRef.current);
+      playTimeoutRef.current = null;
+    }
+    if (oscillatorRef.current) {
+      oscillatorRef.current.stop();
+      oscillatorRef.current = null;
+    }
+    setVisualActive(false);
   };
 
   // Play entire Morse code sequence
   const playMorseSequence = (morse: string, startPosition: number = 0) => {
-    if (!morse || (isPlayingRef.current && !isPausedRef.current)) return;
-    
-    // Store the sequence for pause/resume
+    if (!morse || statusRef.current === 'playing') return;
+
+    // Kept for Resume, and to notice when the text changes while paused.
     morseSequenceRef.current = morse;
-    
-    isPlayingRef.current = true;
-    isPausedRef.current = false;
-    setIsPlaying(true);
-    setIsPaused(false);
-    
-    const symbols = morse.replace(/\s+/g, ' ').split('');
+    setStatus('playing');
+
+    const symbols = playbackSteps(morse);
     let i = startPosition;
-    
+
     const playNext = () => {
-      // Store current position for pause/resume
+      // Paused or stopped: this chain of timers ends here.
+      if (statusRef.current !== 'playing') return;
+      // Resume starts again from the symbol that was playing.
       pausedPositionRef.current = i;
-      
-      if (i >= symbols.length || !isPlayingRef.current) {
-        isPlayingRef.current = false;
-        isPausedRef.current = false;
-        setIsPlaying(false);
-        setIsPaused(false);
+      if (i >= symbols.length) {
+        pausedPositionRef.current = 0;
+        setStatus('stopped');
         return;
       }
-      
-      // Check if we're paused
-      if (isPausedRef.current) {
-        return;
-      }
-      
-      const symbol = symbols[i];
-      i++;
-      
-      if (symbol === ' ') {
-        // Word gap
-        playTimeoutRef.current = setTimeout(() => {
-          playNext();
-        }, WORD_GAP / speed);
-      } else if (symbol === '/') {
-        // Letter gap
-        playTimeoutRef.current = setTimeout(() => {
-          playNext();
-        }, LETTER_GAP / speed);
-      } else {
-        // Dot or dash
-        playSymbol(symbol, playNext);
-      }
+
+      playSymbol(symbols[i++], playNext);
     };
-    
+
     playNext();
   };
 
   // Pause playback
   const pausePlayback = () => {
-    isPlayingRef.current = false;
-    isPausedRef.current = true;
-    setIsPlaying(false);
-    setIsPaused(true);
-    
-    if (playTimeoutRef.current) {
-      clearTimeout(playTimeoutRef.current);
-      playTimeoutRef.current = null;
-    }
-    
-    if (oscillatorRef.current) {
-      oscillatorRef.current.stop();
-      oscillatorRef.current = null;
-    }
-    
-    // Stop visual signal
-    setVisualActive(false);
+    if (statusRef.current !== 'playing') return;
+    setStatus('paused');
+    silence();
   };
 
   // Resume playback
@@ -276,40 +238,33 @@ export default function MorseCodeGeneratorPage() {
     playMorseSequence(morseSequenceRef.current, pausedPositionRef.current);
   };
 
-  // Start, pause, or stop playback
+  const currentSequence = activeTab === 'text-to-morse' ? outputMorse : inputMorse;
+
+  // Start, pause, or resume playback
   const togglePlayback = () => {
-    if (isPlaying) {
-      pausePlayback();
-    } else if (isPaused) {
-      resumePlayback();
-    } else {
-      playMorseSequence(activeTab === 'text-to-morse' ? outputMorse : inputMorse);
+    if (status === 'playing') pausePlayback();
+    // Resume only the message that was paused; if it was edited during playback, start the new one.
+    else if (status === 'paused' && currentSequence === morseSequenceRef.current) resumePlayback();
+    else {
+      stopPlayback();
+      playMorseSequence(currentSequence);
     }
   };
 
   // Stop playback
   const stopPlayback = () => {
-    isPlayingRef.current = false;
-    isPausedRef.current = false;
-    setIsPlaying(false);
-    setIsPaused(false);
-    
-    if (playTimeoutRef.current) {
-      clearTimeout(playTimeoutRef.current);
-      playTimeoutRef.current = null;
-    }
-    
-    if (oscillatorRef.current) {
-      oscillatorRef.current.stop();
-      oscillatorRef.current = null;
-    }
-    
-    // Stop visual signal
-    setVisualActive(false);
-    
-    // Reset position
+    setStatus('stopped');
+    silence();
     pausedPositionRef.current = 0;
   };
+
+  // Changing the text (or the tab) while paused stops playback, so Resume
+  // never plays a message that's no longer on screen.
+  useEffect(() => {
+    if (statusRef.current === 'paused' && currentSequence !== morseSequenceRef.current) stopPlayback();
+    // Runs only when the text changes; stopPlayback works through refs and setters.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [currentSequence]);
 
   // Clear all fields
   const handleClear = () => {
@@ -325,28 +280,33 @@ export default function MorseCodeGeneratorPage() {
   // does not close over it while it is still being initialised.
   useEffect(() => () => stopPlayback(), []);
 
-  // Import text from file
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    
+  // Import a text file. A file of dots and dashes opens in "Morse to text",
+  // anything else in "Text to Morse", whichever tab it came from.
+  const importFile = async (file: File) => {
     try {
-      const text = await file.text();
-      if (activeTab === 'text-to-morse') {
-        setInputText(text.replace(/\r\n?/g, '\n'));
+      const text = (await file.text()).replace(/\r\n?/g, '\n');
+      if (/^[.\-/\s]+$/.test(text) && /[.-]/.test(text)) {
+        setActiveTab('morse-to-text');
+        setInputMorse(text);
       } else {
-        setInputMorse(text.replace(/\r\n?/g, '\n'));
+        setActiveTab('text-to-morse');
+        setInputText(text);
       }
       toast({ title: 'File imported successfully' });
     } catch {
       toast({ title: 'Import failed', description: 'Could not read the file.', variant: 'destructive' });
     }
-    
-    // Reset file input
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
   };
+
+  // Choose a file, or receive one from another tool, with the same checks everywhere.
+  const { open: chooseFile, inputProps: fileInputProps } = useFileIntake({
+    accepts: toolAccepts('/morse-code-generator'),
+    handoff: '/morse-code-generator',
+    onFiles: (files, problems) => {
+      if (files[0]) void importFile(files[0]);
+      else if (problems[0]) toast({ title: "Couldn't open that file", description: problems[0], variant: 'destructive' });
+    },
+  });
 
   // Export output to file
   const handleExport = () => {
@@ -409,16 +369,10 @@ export default function MorseCodeGeneratorPage() {
                         className="resize-none min-h-[200px]" 
                       />
                       <div className="flex flex-wrap gap-2">
-                        <input 
-                          ref={fileInputRef}
-                          type="file" 
-                          accept=".txt,text/plain" 
-                          className="hidden" 
-                          onChange={handleImport} 
-                        />
+                        <input {...fileInputProps} className="hidden" />
                         <Button 
                           variant="outline" 
-                          onClick={() => fileInputRef.current?.click()}
+                          onClick={chooseFile}
                         >
                           <Upload className="h-4 w-4 mr-2" /> Import
                         </Button>
@@ -461,16 +415,10 @@ export default function MorseCodeGeneratorPage() {
                         className="resize-none min-h-[200px] font-mono" 
                       />
                       <div className="flex flex-wrap gap-2">
-                        <input 
-                          ref={fileInputRef}
-                          type="file" 
-                          accept=".txt,text/plain" 
-                          className="hidden" 
-                          onChange={handleImport} 
-                        />
+                        <input {...fileInputProps} className="hidden" />
                         <Button 
                           variant="outline" 
-                          onClick={() => fileInputRef.current?.click()}
+                          onClick={chooseFile}
                         >
                           <Upload className="h-4 w-4 mr-2" /> Import
                         </Button>
@@ -515,11 +463,11 @@ export default function MorseCodeGeneratorPage() {
                       disabled={activeTab === 'text-to-morse' ? !outputMorse : !inputMorse}
                       className="flex items-center gap-2"
                     >
-                      {isPlaying ? (
+                      {status === 'playing' ? (
                         <>
                           <Pause className="h-4 w-4" /> Pause
                         </>
-                      ) : isPaused ? (
+                      ) : status === 'paused' ? (
                         <>
                           <Play className="h-4 w-4" /> Resume
                         </>
@@ -532,7 +480,7 @@ export default function MorseCodeGeneratorPage() {
                     
                     <Button 
                       onClick={stopPlayback} 
-                      disabled={!isPlaying && !isPaused}
+                      disabled={status === 'stopped'}
                       variant="outline"
                       className="flex items-center gap-2"
                     >
@@ -634,7 +582,7 @@ export default function MorseCodeGeneratorPage() {
                       aria-hidden
                     >
                       <span
-                        className={`size-14 rounded-full border-2 transition-all duration-micro ${
+                        className={`size-14 rounded-full border-2 transition-[background-color,border-color,box-shadow] duration-micro ${
                           visualActive
                             ? 'border-primary bg-primary shadow-[0_0_28px_6px_var(--primary)]'
                             : 'border-border bg-background'
@@ -666,7 +614,7 @@ export default function MorseCodeGeneratorPage() {
               <CardContent className="space-y-2">
                 <p className="text-sm text-muted-foreground flex items-start gap-2">
                   <Translate className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  <span><strong>Text to Morse:</strong> Enter text in the input field and see the Morse code translation. Use the Play button to hear/feel/see the Morse code.</span>
+                  <span><strong>Text to Morse:</strong> Enter text in the input field and see the Morse code translation. Use the Play button to hear and see the Morse code.</span>
                 </p>
                 <p className="text-sm text-muted-foreground flex items-start gap-2">
                   <Code className="h-4 w-4 mt-0.5 flex-shrink-0" />

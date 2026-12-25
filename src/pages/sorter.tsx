@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowCounterClockwise,
   ArrowsDownUp,
@@ -44,6 +44,9 @@ import {
   type SortBy,
 } from '@/lib/list-tools';
 import { shuffleInPlace } from '@/lib/random';
+import { useFileIntake } from '@/hooks/use-file-intake';
+import { toolAccepts } from '@/lib/tools';
+import { useToolSettings } from '@/hooks/use-tool-settings';
 
 const SORT_BY: { id: SortBy; label: string }[] = [
   { id: 'text', label: 'Text' },
@@ -67,6 +70,7 @@ const ORDER_LABELS: Record<SortBy, [string, string]> = {
 };
 
 export default function SorterPage() {
+  const { formatNumber } = useToolSettings();
   const [text, setText] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [message, setMessage] = useState('');
@@ -77,7 +81,6 @@ export default function SorterPage() {
   const [column, setColumn] = useState('1');
   const [delimiter, setDelimiter] = useState('');
   const [separator, setSeparator] = useState(',');
-  const fileRef = useRef<HTMLInputElement>(null);
   // True while the person is typing; the first keystroke after an action saves an undo step,
   // so Undo brings back their edits' starting point instead of discarding them.
   const [typing, setTyping] = useState(false);
@@ -116,7 +119,7 @@ export default function SorterPage() {
     apply((l) => sortLines(l, { by, descending, natural, caseSensitive, column: Math.max(1, Number(column) || 1), delimiter }));
 
   const shuffle = () =>
-    apply((l) => ({ lines: shuffleInPlace([...l]), message: `Shuffled ${l.length.toLocaleString()} ${l.length === 1 ? 'line' : 'lines'}.` }));
+    apply((l) => ({ lines: shuffleInPlace([...l]), message: `Shuffled ${formatNumber(l.length, 0)} ${l.length === 1 ? 'line' : 'lines'}.` }));
 
   const importFile = async (file: File) => {
     const t = (await file.text()).replace(/\r\n?/g, '\n');
@@ -125,6 +128,15 @@ export default function SorterPage() {
     setText(t);
     setMessage(`Opened ${file.name}.`);
   };
+  // Choose a file, or receive one from another tool, with the same checks everywhere.
+  const { open: chooseFile, inputProps: fileInputProps } = useFileIntake({
+    accepts: toolAccepts('/sorter'),
+    handoff: '/sorter',
+    onFiles: (files, problems) => {
+      if (files[0]) void importFile(files[0]);
+      else if (problems[0]) setMessage(problems[0]);
+    },
+  });
 
   const download = () => downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'list.txt', isIOSOrSafari());
 
@@ -155,18 +167,8 @@ export default function SorterPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept=".txt,.csv,text/plain,text/csv"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.currentTarget.files?.[0];
-                        if (f) void importFile(f);
-                        e.currentTarget.value = '';
-                      }}
-                    />
-                    <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                    <input {...fileInputProps} className="hidden" />
+                    <Button variant="outline" size="sm" onClick={chooseFile}>
                       <UploadSimple className="h-4 w-4" /> Open a file
                     </Button>
                     <Button variant="outline" size="sm" onClick={undo} disabled={!history.length}>
@@ -196,8 +198,8 @@ export default function SorterPage() {
                   />
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground tabular-nums">
                     <span>
-                      {stats.items.toLocaleString()} {stats.items === 1 ? 'item' : 'items'} · {stats.unique.toLocaleString()} different
-                      {stats.duplicates > 0 && <span className="text-warning"> · {stats.duplicates.toLocaleString()} {stats.duplicates === 1 ? 'duplicate' : 'duplicates'}</span>}
+                      {formatNumber(stats.items, 0)} {stats.items === 1 ? 'item' : 'items'} · {formatNumber(stats.unique, 0)} different
+                      {stats.duplicates > 0 && <span className="text-warning"> · {formatNumber(stats.duplicates, 0)} {stats.duplicates === 1 ? 'duplicate' : 'duplicates'}</span>}
                     </span>
                     <div className="flex gap-2">
                       <CopyButton value={() => text} size="sm" disabled={!hasText} toastTitle="Copied" toastDescription="Your list is on the clipboard." />
@@ -255,7 +257,7 @@ export default function SorterPage() {
                       </div>
                     </div>
                     <Button onClick={sort} disabled={!hasText} className="w-full">
-                      <SortAscending className="h-4 w-4" /> {hasText ? `Sort ${stats.lines.toLocaleString()} ${stats.lines === 1 ? 'line' : 'lines'}` : 'Sort'}
+                      <SortAscending className="h-4 w-4" /> {hasText ? `Sort ${formatNumber(stats.lines, 0)} ${stats.lines === 1 ? 'line' : 'lines'}` : 'Sort'}
                     </Button>
                   </CardContent>
                 </Card>

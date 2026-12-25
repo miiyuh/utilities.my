@@ -38,11 +38,16 @@ import { ImageEditorDialog } from '@/components/image-editor-dialog'
 import { CompareSlider } from '@/components/compare-slider'
 import { StickyColumn } from '@/components/sticky-column'
 import { useToast } from '@/hooks/use-toast'
+import { useFileIntake, type FileIntake } from '@/hooks/use-file-intake'
+import { leftToConvert, requeueStale, type QueueItem } from '@/lib/batch-queue'
+import { toolAccepts } from '@/lib/tools'
+import { uniqueName } from '@/lib/unique-name'
+import { handoffCount } from '@/lib/file-handoff'
+import { SendTo } from '@/components/send-to'
 import { downloadBlob, humanSize, isIOSOrSafari } from '@/lib/image-utils'
 import {
   FORMATS,
   MAX_DIMENSION,
-  MAX_FILE_BYTES,
   NO_EDITS,
   centredCrop,
   decodeImage,
@@ -52,8 +57,6 @@ import {
   encodeToTarget,
   fitLongEdge,
   hasEdits,
-  isAcceptedImage,
-  isHeic,
   outputFilename,
   renderEdited,
   type DecodedImage,
@@ -107,12 +110,8 @@ const META_OPTIONS: { value: MetadataMode; label: string }[] = [
 
 const PASTE_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
-function validate(file: File): string | null {
-  if (isHeic(file)) return `${file.name} is a HEIC photo, which isn't supported. Save it as JPEG on your iPhone (Settings → Camera → Formats → Most Compatible) or export it as JPEG first.`
-  if (!isAcceptedImage(file)) return `${file.name} isn't an image.`
-  if (file.size > MAX_FILE_BYTES) return `${file.name} is larger than 50 MB.`
-  return null
-}
+/** What this tool opens, from the tool list. */
+const ACCEPTS = toolAccepts('/image-converter')
 
 function SizeChange({ from, to, className }: { from: number; to: number; className?: string }) {
   const smaller = to <= from
@@ -145,15 +144,17 @@ function OutputControls({
   metadataNote: React.ReactNode
   size: React.ReactNode
 }) {
+  /** The single and batch tabs each show these controls, so their ids must differ. */
+  const id = React.useId()
   const isJxl = settings.format === 'image/jxl'
   const lossless = isJxl && settings.lossless
   const lossy = FORMATS[settings.format].lossy && !lossless
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="out-format">Format</Label>
+        <Label htmlFor={`${id}-out-format`}>Format</Label>
         <Select items={(Object.keys(FORMATS) as OutputFormat[]).map((f) => ({ value: f, label: FORMATS[f].label }))} value={settings.format} onValueChange={(v) => onChange({ format: v as OutputFormat })}>
-          <SelectTrigger id="out-format" className="w-full">
+          <SelectTrigger id={`${id}-out-format`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -170,8 +171,8 @@ function OutputControls({
       {isJxl && (
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="jxl-lossless" className="cursor-pointer">Lossless</Label>
-            <Switch id="jxl-lossless" checked={settings.lossless} onCheckedChange={(c) => onChange({ lossless: c })} />
+            <Label htmlFor={`${id}-jxl-lossless`} className="cursor-pointer">Lossless</Label>
+            <Switch id={`${id}-jxl-lossless`} checked={settings.lossless} onCheckedChange={(c) => onChange({ lossless: c })} />
           </div>
           <p className="text-xs text-muted-foreground">Keeps every pixel exactly. Files are bigger than lossy, but usually smaller than PNG.</p>
         </div>
@@ -180,13 +181,13 @@ function OutputControls({
       {lossy && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="use-target" className="cursor-pointer">Aim for a file size</Label>
-            <Switch id="use-target" checked={settings.useTarget} onCheckedChange={(c) => onChange({ useTarget: c })} />
+            <Label htmlFor={`${id}-use-target`} className="cursor-pointer">Aim for a file size</Label>
+            <Switch id={`${id}-use-target`} checked={settings.useTarget} onCheckedChange={(c) => onChange({ useTarget: c })} />
           </div>
           {settings.useTarget ? (
             <div className="flex items-center gap-2">
               <Input
-                id="target-kb"
+                id={`${id}-target-kb`}
                 inputMode="numeric"
                 value={settings.targetKb}
                 onChange={(e) => onChange({ targetKb: e.target.value.replace(/[^\d]/g, '') })}
@@ -217,9 +218,9 @@ function OutputControls({
       {size}
 
       <div className="space-y-2">
-        <Label htmlFor="meta-mode">Metadata in the output</Label>
+        <Label htmlFor={`${id}-meta-mode`}>Metadata in the output</Label>
         <Select items={META_OPTIONS} value={settings.metaMode} onValueChange={(v) => onChange({ metaMode: v as MetadataMode })}>
-          <SelectTrigger id="meta-mode" className="w-full">
+          <SelectTrigger id={`${id}-meta-mode`} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -236,14 +237,25 @@ function OutputControls({
   )
 }
 
-function MetadataPanel({ report, loading }: { report: MetadataReport | null; loading: boolean }) {
-  if (loading) {
+/** Reading a file's metadata: one status, so a failed read can't look like "still reading" or "none found". */
+type MetaState = { status: 'idle' } | { status: 'loading' } | { status: 'done'; report: MetadataReport | null } | { status: 'failed' }
+
+function MetadataPanel({ meta }: { meta: MetaState }) {
+  if (meta.status === 'failed') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Couldn&apos;t read this file&apos;s camera, date and location details. Check your connection, then open the image again.
+      </p>
+    )
+  }
+  if (meta.status !== 'done') {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <Spinner className="h-4 w-4 animate-spin" /> Reading the file…
       </p>
     )
   }
+  const { report } = meta
   if (!report) {
     return <p className="text-sm text-muted-foreground">No metadata found. This file doesn&apos;t carry camera, date or location details.</p>
   }
@@ -262,7 +274,7 @@ function MetadataPanel({ report, loading }: { report: MetadataReport | null; loa
         <div className="grid gap-4">
           {report.groups.map((g) => (
             <section key={g.title} className="space-y-1.5">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h4>
+              <h4 className="text-xs font-semibold text-muted-foreground">{g.title}</h4>
               <dl className="space-y-1 text-sm">
                 {g.items.map((it) => (
                   <div key={it.label} className="flex justify-between gap-3">
@@ -335,94 +347,35 @@ function useDisplayUrl(blob: Blob | null): { url: string | null; failed: boolean
   return { url: useObjectUrl(shown), failed, retry: () => setAttempt((n) => n + 1) }
 }
 
-function DropZone({ multiple, onFiles, compact }: { multiple: boolean; onFiles: (files: File[]) => void; compact?: boolean }) {
-  const inputRef = React.useRef<HTMLInputElement>(null)
-  const zoneRef = React.useRef<HTMLButtonElement>(null)
-  const [over, setOver] = React.useState(false)
-  const onFilesRef = React.useRef(onFiles)
-  React.useEffect(() => {
-    onFilesRef.current = onFiles
-  })
-  // Drag-and-drop is a pointer convenience (the button is the accessible path),
-  // so the listeners are attached directly rather than as JSX handlers.
-  React.useEffect(() => {
-    const el = zoneRef.current
-    if (!el) return
-    const over = (e: DragEvent) => {
-      e.preventDefault()
-      setOver(true)
-    }
-    const leave = () => setOver(false)
-    const drop = (e: DragEvent) => {
-      e.preventDefault()
-      setOver(false)
-      onFilesRef.current(Array.from(e.dataTransfer?.files ?? []))
-    }
-    el.addEventListener('dragover', over)
-    el.addEventListener('dragleave', leave)
-    el.addEventListener('drop', drop)
-    return () => {
-      el.removeEventListener('dragover', over)
-      el.removeEventListener('dragleave', leave)
-      el.removeEventListener('drop', drop)
-    }
-  }, [])
+function DropZone({ intake, multiple, compact }: { intake: FileIntake; multiple: boolean; compact?: boolean }) {
+  const { dragging, dropTarget, open, inputProps } = intake
   return (
     <>
     {/* The whole box is the button: click, tap or press Enter anywhere inside it. */}
     <button
-      ref={zoneRef}
+      ref={dropTarget}
       type="button"
-      onClick={() => inputRef.current?.click()}
+      onClick={open}
       className={cn(
         'flex w-full flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed text-center transition-colors duration-quick outline-none hover:border-primary/60 hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring/30',
         compact ? 'p-4' : 'p-8 sm:p-10',
-        over ? 'border-primary bg-primary/5' : 'border-border'
+        dragging ? 'border-primary bg-primary/5' : 'border-border'
       )}
     >
       {!compact && <Upload className="h-8 w-8 text-muted-foreground" />}
       <div className="space-y-1">
         <p className="text-sm font-medium">{multiple ? 'Drop images here' : 'Drop an image here'}</p>
         <p className="text-xs text-muted-foreground">
-          or paste with {PASTE_KEY} V. PNG, JPEG, WebP, GIF, AVIF, JPEG XL, BMP and ICO, up to 50 MB.
+          or paste with {PASTE_KEY} V. PNG, JPEG, WebP, GIF, AVIF, JPEG XL, BMP, ICO, TIFF and SVG, up to 50 MB.
         </p>
       </div>
       <span className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-background px-3 text-sm font-medium">
         <Upload className="h-4 w-4" /> {multiple ? 'Choose images' : 'Choose an image'}
       </span>
     </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*,.jxl,.tif,.tiff"
-        multiple={multiple}
-        className="hidden"
-        onChange={(e) => {
-          onFiles(Array.from(e.target.files ?? []))
-          e.target.value = ''
-        }}
-      />
+      <input {...inputProps} className="hidden" />
     </>
   )
-}
-
-/** Images on the clipboard (Ctrl/⌘ V anywhere on the page). */
-function usePasteImages(onFiles: (files: File[]) => void) {
-  const cb = React.useRef(onFiles)
-  React.useEffect(() => {
-    cb.current = onFiles
-  })
-  React.useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const files = Array.from(e.clipboardData?.files ?? []).filter(isAcceptedImage)
-      if (files.length) {
-        e.preventDefault()
-        cb.current(files)
-      }
-    }
-    document.addEventListener('paste', onPaste)
-    return () => document.removeEventListener('paste', onPaste)
-  }, [])
 }
 
 // ---------------------------------------------------------------------------
@@ -462,9 +415,12 @@ async function encodeOutput(
 }
 
 function SingleConverter({
+  active,
   settings,
   setSettings,
 }: {
+  /** False while the other tab is open: this one stays as it was, and leaves new files alone. */
+  active: boolean
   settings: OutputSettings
   setSettings: React.Dispatch<React.SetStateAction<OutputSettings>>
 }) {
@@ -479,15 +435,18 @@ function SingleConverter({
   const [height, setHeight] = React.useState(0)
   const [lockAspect, setLockAspect] = React.useState(true)
   const [presetId, setPresetId] = React.useState('custom')
-  const [meta, setMeta] = React.useState<MetadataReport | null>(null)
-  const [metaLoading, setMetaLoading] = React.useState(false)
+  const [meta, setMeta] = React.useState<MetaState>({ status: 'idle' })
   const [preview, setPreview] = React.useState<PreviewResult | null>(null)
   const [encoding, setEncoding] = React.useState(false)
   const [encodeError, setEncodeError] = React.useState<string | null>(null)
   const generation = React.useRef(0)
   /** Latest load request; results from an earlier, slower load are ignored. */
   const loadId = React.useRef(0)
-  const replaceRef = React.useRef<HTMLInputElement>(null)
+  /**
+   * The file on screen. Its metadata is kept even if a later file is tried
+   * and fails, so this is tracked apart from `loadId`.
+   */
+  const shownFile = React.useRef<File | null>(null)
 
   const { url: thumbUrl } = useDisplayUrl(file)
   const { url: afterUrl, failed: afterFailed, retry: retryAfter } = useDisplayUrl(preview?.blob ?? null)
@@ -495,50 +454,63 @@ function SingleConverter({
 
   const [ew, eh] = image ? editedSize(image.width, image.height, edits) : [0, 0]
 
+  /**
+   * Opens a file. A picture already open stays on screen, with its settings,
+   * until the new one is ready, and stays if the new one can't be opened.
+   */
   const load = async (f: File) => {
-    const problem = validate(f)
-    if (problem) {
-      setError(problem)
-      return
-    }
     const id = ++loadId.current
     const current = () => id === loadId.current
     setError(null)
     setLoading(true)
-    setMeta(null)
-    setMetaLoading(true)
-    setPreview(null)
-    setEdits(NO_EDITS)
-    setPresetId('custom')
-    void readMetadata(f).then((r) => {
-      if (!current()) return
-      setMeta(r)
-      setMetaLoading(false)
-    })
+    // Start reading metadata alongside the decode; it's only shown if the decode works.
+    const metaRead = readMetadata(f)
+    metaRead.catch(() => undefined)
     try {
       const img = await decodeImage(f)
       if (!current()) return
+      // Everything switches to the new image at once.
       setFile(f)
       setImage(img)
       setWidth(img.width)
       setHeight(img.height)
+      setEdits(NO_EDITS)
+      setPresetId('custom')
+      setPreview(null)
+      setEncodeError(null)
+      setMeta({ status: 'loading' })
+      shownFile.current = f
+      const stillShown = () => shownFile.current === f
+      void metaRead.then(
+        (report) => stillShown() && setMeta({ status: 'done', report }),
+        () => stillShown() && setMeta({ status: 'failed' })
+      )
     } catch (e) {
       if (!current()) return
-      setImage(null)
-      setFile(null)
       setError(e instanceof Error ? e.message : 'This image could not be opened.')
     } finally {
       if (current()) setLoading(false)
     }
   }
 
-  usePasteImages((files) => void load(files[0]))
+  // Choose, drop or paste: the same checks for all three.
+  const intake = useFileIntake({
+    accepts: ACCEPTS,
+    paste: true,
+    handoff: '/image-converter',
+    enabled: active,
+    onFiles: (files, problems) => {
+      if (files[0]) void load(files[0])
+      else if (problems[0]) setError(problems[0])
+    },
+  })
 
   const clear = () => {
     loadId.current++
+    shownFile.current = null
     setFile(null)
     setImage(null)
-    setMeta(null)
+    setMeta({ status: 'idle' })
     setPreview(null)
     setEdits(NO_EDITS)
     setError(null)
@@ -546,8 +518,10 @@ function SingleConverter({
   }
 
   const setOutputSize = (w: number, h: number) => {
-    setWidth(Math.max(1, Math.min(MAX_DIMENSION, Math.round(w))))
-    setHeight(Math.max(1, Math.min(MAX_DIMENSION, Math.round(h))))
+    // Both sides shrink together, so a very large picture keeps its shape.
+    const [fw, fh] = fitLongEdge(w, h, MAX_DIMENSION)
+    setWidth(Math.max(1, Math.round(fw)))
+    setHeight(Math.max(1, Math.round(fh)))
   }
 
   const applyEdits = (next: Edits) => {
@@ -555,9 +529,16 @@ function SingleConverter({
     if (!image) return
     const [nw, nh] = editedSize(image.width, image.height, next)
     const preset = PRESETS.find((p) => p.id === presetId)
+    // Before rounding to whole pixels, which changes the shape of a tiny picture.
+    const [fullW, fullH] = editedSize(image.width, image.height, { ...next, crop: null })
+    const ratio = ((next.crop?.w ?? 1) * fullW) / ((next.crop?.h ?? 1) * fullH)
     if (preset?.longEdge) setOutputSize(...fitLongEdge(nw, nh, preset.longEdge))
-    else if (preset?.exact) setOutputSize(...preset.exact)
-    else setOutputSize(nw, nh)
+    // An exact size only suits a crop of the same shape; any other would come out stretched.
+    else if (preset?.exact && Math.abs(ratio / (preset.exact[0] / preset.exact[1]) - 1) < 0.01) setOutputSize(...preset.exact)
+    else {
+      setPresetId('custom')
+      setOutputSize(nw, nh)
+    }
   }
 
   const applyPreset = (id: string) => {
@@ -592,14 +573,14 @@ function SingleConverter({
   const onWidth = (v: string) => {
     const w = Math.min(MAX_DIMENSION, Number(v.replace(/[^\d]/g, '')) || 0)
     setPresetId('custom')
-    setWidth(w)
-    if (lockAspect && ew) setHeight(Math.max(1, Math.round((w * eh) / ew)))
+    if (lockAspect && ew && w) setOutputSize(w, (w * eh) / ew)
+    else setWidth(w)
   }
   const onHeight = (v: string) => {
     const h = Math.min(MAX_DIMENSION, Number(v.replace(/[^\d]/g, '')) || 0)
     setPresetId('custom')
-    setHeight(h)
-    if (lockAspect && eh) setWidth(Math.max(1, Math.round((h * ew) / eh)))
+    if (lockAspect && eh && h) setOutputSize((h * ew) / eh, h)
+    else setHeight(h)
   }
 
   // Everything the output depends on. A preview made from other inputs is
@@ -611,8 +592,12 @@ function SingleConverter({
   // Live preview, encoded with exactly the settings the download uses, so the
   // size shown is the size you get.
   React.useEffect(() => {
-    if (!image || !file || width < 1 || height < 1) return
+    if (!active || !image || !file || width < 1 || height < 1) return
     const id = ++generation.current
+    if (previewCurrent) {
+      setEncoding(false)
+      return
+    }
     const timer = window.setTimeout(
       () => {
         void (async () => {
@@ -637,7 +622,13 @@ function SingleConverter({
       settings.format === 'image/avif' || settings.format === 'image/jxl' ? 700 : 300
     )
     return () => window.clearTimeout(timer)
-  }, [image, file, edits, width, height, settings, inputsKey])
+  }, [active, image, file, edits, width, height, settings, inputsKey, previewCurrent])
+
+  // The converted image as a file, for sending to another tool.
+  const output = React.useMemo(
+    () => (preview && file && previewCurrent ? new File([preview.blob], outputFilename(file.name, settings.format), { type: preview.blob.type }) : null),
+    [preview, file, previewCurrent, settings.format]
+  )
 
   const download = () => {
     if (!preview || !file || !previewCurrent) return
@@ -660,7 +651,7 @@ function SingleConverter({
     return (
       <Card className="minimal-card">
         <CardContent className="space-y-4">
-          <DropZone multiple={false} onFiles={(fs) => fs[0] && void load(fs[0])} />
+          <DropZone intake={intake} multiple={false} />
           {loading && (
             <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <Spinner className="h-4 w-4 animate-spin" /> Opening the image…
@@ -677,6 +668,7 @@ function SingleConverter({
   }
 
   const lossy = FORMATS[settings.format].lossy && !(settings.format === 'image/jxl' && settings.lossless)
+  const exact = PRESETS.find((p) => p.id === presetId)?.exact
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
@@ -716,21 +708,21 @@ function SingleConverter({
               <Button variant="outline" size="sm" onClick={() => setEditorOpen(true)} className="w-full">
                 <PencilSimple className="h-4 w-4" /> Crop, rotate, flip
               </Button>
-              <Button variant="outline" size="sm" onClick={() => replaceRef.current?.click()} className="w-full">
+              <Button variant="outline" size="sm" onClick={intake.open} className="w-full">
                 <Upload className="h-4 w-4" /> Change image
               </Button>
-              <input
-                ref={replaceRef}
-                type="file"
-                accept="image/*,.jxl,.tif,.tiff"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  if (f) void load(f)
-                  e.target.value = ''
-                }}
-              />
+              <input {...intake.inputProps} className="hidden" />
             </div>
+            {loading && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner className="h-4 w-4 animate-spin" /> Opening the new image…
+              </p>
+            )}
+            {error && (
+              <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                <Warning className="mt-0.5 h-4 w-4 shrink-0" /> {error} The image above is still open.
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -739,7 +731,7 @@ function SingleConverter({
             <CardTitle className="font-headline text-lg">What&apos;s in this file</CardTitle>
           </CardHeader>
           <CardContent>
-            <MetadataPanel report={meta} loading={metaLoading} />
+            <MetadataPanel meta={meta} />
           </CardContent>
         </Card>
 
@@ -814,6 +806,10 @@ function SingleConverter({
                   Retry
                 </Button>
               </div>
+            ) : encodeError && !encoding ? (
+              <div className="flex aspect-[4/3] w-full items-center justify-center rounded-md border border-dashed border-border text-sm text-muted-foreground">
+                <Warning className="mr-2 h-4 w-4 shrink-0 text-warning" /> No preview: the image couldn&apos;t be converted.
+              </div>
             ) : (
               <div className="flex aspect-[4/3] w-full items-center justify-center rounded-md border border-dashed border-border text-sm text-muted-foreground">
                 <Spinner className="mr-2 h-4 w-4 animate-spin" /> Preparing preview…
@@ -823,6 +819,8 @@ function SingleConverter({
               <div className="mb-1.5 text-xs text-muted-foreground">File size</div>
               {preview && !encoding ? (
                 <SizeChange from={file.size} to={preview.blob.size} className="text-base" />
+              ) : encodeError && !encoding ? (
+                <span className="text-muted-foreground">Not available</span>
               ) : (
                 <span className="inline-flex items-center gap-2 text-muted-foreground">
                   <Spinner className="h-4 w-4 animate-spin" />
@@ -858,11 +856,12 @@ function SingleConverter({
             <Button onClick={download} disabled={!previewCurrent || encoding} size="xl" className="w-full">
               <Download className="h-5 w-5" /> Download {FORMATS[settings.format].label}
             </Button>
+            <SendTo file={output} from="/image-converter" disabled={encoding} />
           </CardContent>
         </Card>
       </StickyColumn>
 
-      <ImageEditorDialog open={editorOpen} onOpenChange={setEditorOpen} image={image} initial={edits} onApply={applyEdits} name={file.name} />
+      <ImageEditorDialog open={editorOpen} onOpenChange={setEditorOpen} image={image} initial={edits} onApply={applyEdits} name={file.name} presetRatio={exact ? exact[0] / exact[1] : undefined} />
     </div>
   )
 }
@@ -871,17 +870,13 @@ function SingleConverter({
 // Batch
 // ---------------------------------------------------------------------------
 
-interface BatchItem {
+interface BatchItem extends QueueItem {
   id: string
   file: File
   edits: Edits
-  status: 'queued' | 'working' | 'done' | 'error'
   error?: string
-  output?: Blob
   /** The format `output` was encoded in. */
   format?: OutputFormat
-  /** The settings and edits `output` was made with. */
-  key?: string
   hasLocation?: boolean
 }
 
@@ -907,9 +902,12 @@ function BatchThumb({ file }: { file: File }) {
 }
 
 function BatchConverter({
+  active,
   settings,
   setSettings,
 }: {
+  /** False while the other tab is open: this one stays as it was, and leaves new files alone. */
+  active: boolean
   settings: OutputSettings
   setSettings: React.Dispatch<React.SetStateAction<OutputSettings>>
 }) {
@@ -919,35 +917,32 @@ function BatchConverter({
   /** What a finished file depends on besides its own edits. */
   const settingsKey = JSON.stringify([settings, longEdge])
   const outputKey = (it: BatchItem) => JSON.stringify([settingsKey, it.edits])
-  // A file finished under other settings or edits counts as queued again, so the
-  // ZIP never holds a format or size the settings no longer say.
-  const items = storedItems.map((it) =>
-    it.status === 'done' && it.key !== outputKey(it) ? { ...it, status: 'queued' as const, output: undefined, key: undefined } : it
-  )
+  const items = requeueStale(storedItems, outputKey)
   const [running, setRunning] = React.useState(false)
   const [notice, setNotice] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<{ id: string; image: DecodedImage } | null>(null)
 
   const patch = (id: string, p: Partial<BatchItem>) => setItems((prev) => prev.map((x) => (x.id === id ? { ...x, ...p } : x)))
 
-  const add = (files: File[]) => {
-    const problems: string[] = []
+  const add = (files: File[], turnedAway: string[]) => {
+    const problems = [...turnedAway]
     const room = MAX_BATCH - items.length
-    const accepted: BatchItem[] = []
-    for (const f of files) {
-      const p = validate(f)
-      if (p) problems.push(p)
-      else if (accepted.length < room) accepted.push({ id: crypto.randomUUID(), file: f, edits: NO_EDITS, status: 'queued' })
-    }
-    if (files.length - problems.length > room) problems.push(`Only ${MAX_BATCH} images fit in one batch.`)
+    const accepted: BatchItem[] = files
+      .slice(0, Math.max(0, room))
+      .map((f) => ({ id: crypto.randomUUID(), file: f, edits: NO_EDITS, status: 'queued' as const }))
+    if (files.length > room) problems.push(`Only ${MAX_BATCH} images fit in one batch.`)
     setNotice(problems.length ? problems.join(' ') : null)
     setItems((prev) => [...prev, ...accepted])
     for (const it of accepted) {
-      void readMetadata(it.file).then((r) => patch(it.id, { hasLocation: Boolean(r?.hasLocation) }))
+      // A failed read leaves the location flag off; the batch still converts.
+      void readMetadata(it.file).then(
+        (r) => patch(it.id, { hasLocation: Boolean(r?.hasLocation) }),
+        () => undefined
+      )
     }
   }
 
-  usePasteImages(add)
+  const intake = useFileIntake({ accepts: ACCEPTS, multiple: true, paste: true, handoff: '/image-converter', enabled: active, onFiles: add })
 
   const openEditor = async (item: BatchItem) => {
     try {
@@ -959,7 +954,7 @@ function BatchConverter({
 
   const convertAll = async () => {
     setRunning(true)
-    for (const item of items) {
+    for (const item of leftToConvert(items)) {
       patch(item.id, { status: 'working', error: undefined })
       try {
         const img = await decodeImage(item.file)
@@ -985,14 +980,10 @@ function BatchConverter({
   const downloadZip = async () => {
     const { default: JSZip } = await import('jszip')
     const zip = new JSZip()
-    const used = new Map<string, number>()
+    const used = new Set<string>()
     for (const it of done) {
       // Named from the format it was actually encoded in, not the current setting.
-      let name = outputFilename(it.file.name, it.format ?? settings.format)
-      const n = used.get(name) ?? 0
-      used.set(name, n + 1)
-      if (n > 0) name = name.replace(/(\.[^.]+)$/, `-${n + 1}$1`)
-      zip.file(name, it.output!)
+      zip.file(uniqueName(outputFilename(it.file.name, it.format ?? settings.format), used), it.output!)
     }
     const blob = await zip.generateAsync({ type: 'blob' })
     downloadBlob(blob, 'utilities-my-images.zip', isIOSOrSafari())
@@ -1024,7 +1015,7 @@ function BatchConverter({
           />
         </CardHeader>
         <CardContent className="space-y-4">
-          <DropZone multiple onFiles={add} compact={items.length > 0} />
+          <DropZone intake={intake} multiple compact={items.length > 0} />
           {notice && <p className="text-sm text-warning">{notice}</p>}
           {withLocation > 0 && (
             <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
@@ -1043,12 +1034,12 @@ function BatchConverter({
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                     {it.status === 'done' && it.output ? <SizeChange from={it.file.size} to={it.output.size} /> : <span className="tabular-nums">{humanSize(it.file.size)}</span>}
                     {it.hasLocation && (
-                      <Badge variant="outline" className="gap-1 border-warning/50 text-[10px] text-warning">
+                      <Badge variant="outline" className="gap-1 border-warning/50 text-[11px] text-warning">
                         <MapPin className="h-3 w-3" /> Location
                       </Badge>
                     )}
                     {hasEdits(it.edits) && (
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge variant="secondary" className="text-[11px]">
                         Edited
                       </Badge>
                     )}
@@ -1159,7 +1150,8 @@ function BatchConverter({
 // ---------------------------------------------------------------------------
 
 export default function ImageConverterPage() {
-  const [mode, setMode] = React.useState<'single' | 'batch'>('single')
+  // Several files handed over from another page open in the batch tab.
+  const [mode, setMode] = React.useState<'single' | 'batch'>(() => (handoffCount('/image-converter') > 1 ? 'batch' : 'single'))
   const [settings, setSettings] = React.useState<OutputSettings>({
     format: 'image/webp',
     quality: 0.85,
@@ -1189,11 +1181,12 @@ export default function ImageConverterPage() {
                   <Stack className="h-4 w-4" /> Many images
                 </TabsTrigger>
               </TabsList>
-              <TabsContent value="single">
-                <SingleConverter settings={settings} setSettings={setSettings} />
+              {/* Both stay mounted, so switching tabs keeps the open image and the batch. */}
+              <TabsContent value="single" keepMounted>
+                <SingleConverter active={mode === 'single'} settings={settings} setSettings={setSettings} />
               </TabsContent>
-              <TabsContent value="batch">
-                <BatchConverter settings={settings} setSettings={setSettings} />
+              <TabsContent value="batch" keepMounted>
+                <BatchConverter active={mode === 'batch'} settings={settings} setSettings={setSettings} />
               </TabsContent>
             </Tabs>
 

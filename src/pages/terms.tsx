@@ -3,7 +3,7 @@ import { MarkdownPage } from '@/components/markdown/markdown-page';
 
 const TERMS_CONTENT = `# Terms of Service
 
-*Last Updated: 2026-10-01*
+*Last Updated: 2026-12-25*
 
 These terms apply to your use of utilities.my. By using the site, you agree to them. If you don't agree, please don't use the site.
 
@@ -15,6 +15,7 @@ utilities.my is a free collection of browser-based tools:
 - **Numbers and units**: Unit Converter, Percentage Calculator, BMI Calculator, Foot Size Converter
 - **Time and dates**: Unix Timestamp Converter, Date Difference Calculator, Timezone Converter, World Clock
 - **Images and colour**: Image Converter, Favicon Generator, Colour Picker, QR Code Generator
+- **Media**: Twitter Video/GIF Downloader
 - **Everyday**: Spin the Wheel, Palang IC
 
 There are no accounts and no fees. Tools run in your browser, as described in the [Privacy Policy](/privacy). We may add, change or remove tools at any time.
@@ -43,7 +44,7 @@ We work to make every tool correct, and the [How the tools work](/about#methodol
 
 ## 4. Your content
 
-Anything you put into a tool remains yours. It is processed on your device, and we never receive it. You are responsible for the content you use with the tools and for keeping your own copies of anything important.
+Anything you put into a tool remains yours. It is processed on your device, and we never receive it, except for the number of a tweet you give the Twitter Video/GIF Downloader. You are responsible for the content you use with the tools and for keeping your own copies of anything important.
 
 ## 5. Open source
 

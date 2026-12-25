@@ -216,6 +216,7 @@ export function roundForDisplay(n: number, decimals: number, keepZeros: boolean)
   if (!Number.isFinite(n)) return ''
   if (n !== 0 && Math.abs(n) < 10 ** -decimals) return String(Number(n.toPrecision(3)))
   let s = n.toFixed(decimals)
-  if (!keepZeros && s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '')
+  // Very large numbers come back as "1.5e+30", where the last zeros are part of the exponent.
+  if (!keepZeros && s.includes('.') && !s.includes('e')) s = s.replace(/0+$/, '').replace(/\.$/, '')
   return s === '-0' ? '0' : s
 }

@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { StickyColumn } from '@/components/sticky-column';
 import { useToolSettings } from '@/hooks/use-tool-settings';
 import { cn } from '@/lib/utils';
+import { inZone } from '@/lib/zoned';
 
 type UnitMode = 'auto' | 's' | 'ms';
 type Zone = 'local' | 'utc';
@@ -131,8 +132,7 @@ export default function UnixTimestampConverterPage() {
     setMoment(fromParts({ ...p, h, min, s }, zone));
   };
 
-  // Shift by the offset so date-fns (which formats in local time) shows the UTC wall clock.
-  const utcWall = new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+  const utcWall = inZone(date, 'UTC');
   const utcHuman = `${format(utcWall, `${fns.long}, HH:mm:ss`)} UTC`;
   // The calendar row and your own format follow the zone the date was picked in.
   const zoned = zone === 'utc' ? utcWall : date;
