@@ -1,3 +1,14 @@
+## [5.7.0](https://github.com/miiyuh/utilities.my/compare/v5.6.12...v5.7.0) (2026-12-25)
+
+### Features
+
+* **jawi-translator:** add a Rumi to Jawi translator ([1ecef5e](https://github.com/miiyuh/utilities.my/commit/1ecef5e8e2eb16664c2a9d2981308399e88173f1))
+
+### Bug Fixes
+
+* **jawi-translator:** keep closing quotes, split accents and hyphenated choices ([0ca221b](https://github.com/miiyuh/utilities.my/commit/0ca221b89d6b7d559ff22346f1541293eba43959))
+* **jawi-translator:** keep typed words out of links and count kept words ([ff3c05d](https://github.com/miiyuh/utilities.my/commit/ff3c05dadb2abba1ed3db7832a032610fa4c2c49))
+
 ## [5.6.12](https://github.com/miiyuh/utilities.my/compare/v5.6.11...v5.6.12) (2026-12-25)
 
 ### Bug Fixes
