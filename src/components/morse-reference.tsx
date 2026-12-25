@@ -107,8 +107,9 @@ const MorseChip = React.memo(function MorseChip({ char, code, show }: { char: st
 /**
  * Read-only translation shown as chips: each letter's code with its letter in a
  * tooltip (or the other way round), so the output doubles as a lesson.
+ * Memoised, so typing only waits for new pairs, not for the whole list again.
  */
-export function MorseChips({
+export const MorseChips = React.memo(function MorseChips({
   pairs,
   placeholder,
   show,
@@ -135,4 +136,4 @@ export function MorseChips({
       )}
     </div>
   )
-}
+})
