@@ -5,3 +5,4 @@
 - Nothing a person types, drops or makes may be sent to a server: that is the privacy promise. The one exception is the Twitter downloader, which sends only the tweet's number (`api/twitter-post.ts`). Local storage is fine, as long as `src/pages/privacy.tsx` lists it.
 - When a change is something users would notice, add a plain-words entry at the top of `src/lib/whats-new.ts` in the same branch, because CHANGELOG.md is generated and reads like commit messages.
 - Merge PRs with a merge commit, not squash or rebase, so semantic-release sees each conventional commit and the changelog lists every `feat` and `fix`.
+- Check a change with `bun run check`: types, lint errors and tests at once, in a few lines. `bun run lint` also prints over 200 known warnings.
