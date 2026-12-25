@@ -1,3 +1,10 @@
+## [5.6.11](https://github.com/miiyuh/utilities.my/compare/v5.6.10...v5.6.11) (2026-12-25)
+
+### Bug Fixes
+
+* **image-converter:** keep exact sizes for tiny crops and label the open tab ([36e755e](https://github.com/miiyuh/utilities.my/commit/36e755e7cf60e3b44f037826782007e395ce985e))
+* **images:** keep shapes, names and open work in the image and colour tools ([60d5b6a](https://github.com/miiyuh/utilities.my/commit/60d5b6ac38876977a668be3f512171accc7f0e34))
+
 ## [5.6.10](https://github.com/miiyuh/utilities.my/compare/v5.6.9...v5.6.10) (2026-12-25)
 
 ### Bug Fixes
