@@ -417,6 +417,7 @@ export default function MarkdownPreviewerPage() {
                     {...splitHandle('x')}
                     onKeyDown={handleResizerKeyDown}
                     onDoubleClick={resetToCenter}
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                     tabIndex={0}
                     className="hidden md:block w-1 touch-none cursor-col-resize hover:bg-primary/50 bg-border/60 transition-colors"
                     // A focusable separator carrying aria-valuenow is the
@@ -438,6 +439,7 @@ export default function MarkdownPreviewerPage() {
                     {...splitHandle('y')}
                     onKeyDown={handleResizerKeyDownVertical}
                     onDoubleClick={resetToCenter}
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                     tabIndex={0}
                     className="md:hidden h-2 touch-none cursor-row-resize hover:bg-primary/50 bg-border/60 transition-colors"
                     // A focusable separator carrying aria-valuenow is the
