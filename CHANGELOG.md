@@ -1,3 +1,9 @@
+## [5.6.5](https://github.com/miiyuh/utilities.my/compare/v5.6.4...v5.6.5) (2026-12-25)
+
+### Performance Improvements
+
+* stop downloading two screenshots no page shows ([6a982c1](https://github.com/miiyuh/utilities.my/commit/6a982c1fd8efade783e2be5f1f68cae0e09e4620))
+
 ## [5.6.4](https://github.com/miiyuh/utilities.my/compare/v5.6.3...v5.6.4) (2026-12-25)
 
 ### Performance Improvements
