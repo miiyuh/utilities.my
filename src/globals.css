@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "shadcn/tailwind.css";
+@import "./shadcn.css";
 @import "tw-animate-css";
 /* Self-hosted fonts. A face only downloads when text actually uses it. */
 @import "@fontsource-variable/space-grotesk";
