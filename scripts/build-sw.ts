@@ -37,7 +37,8 @@ export function planPrecache(files: string[], routePaths: string[]): Omit<SwMani
     (f) =>
       // The app's code, styles and fonts. Source maps, the older WOFF fonts and
       // the large AVIF and JPEG XL encoders are left for when they're needed.
-      /^\/_static\/[^/]+\.(js|css|woff2)$/.test(f) || /^\/(data|icons|assets)\//.test(f) || ROOT_FILES.has(f)
+      // No page shows the screenshots, so those are left out too.
+      /^\/_static\/[^/]+\.(js|css|woff2)$/.test(f) || /^\/(data\/|icons\/|assets\/(?!img\/screenshots\/))/.test(f) || ROOT_FILES.has(f)
   )
   const known = files.filter((f) => f.startsWith('/_static/') && !f.endsWith('.map'))
   return { pages, files: stored.toSorted(), known: known.toSorted() }

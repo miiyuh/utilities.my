@@ -18,9 +18,7 @@ const FILES = new Set(MANIFEST.files)
 const KNOWN = new Set(MANIFEST.known)
 
 self.addEventListener('install', (event) => {
-  // `reload` skips the browser's HTTP cache, so a new build never stores an old file.
-  const urls = [...PAGES, ...FILES].map((url) => new Request(url, { cache: 'reload' }))
-  event.waitUntil(caches.open(PRECACHE).then((cache) => cache.addAll(urls)))
+  event.waitUntil(precache())
   // An update waits until the page asks for it (see the message handler), so a
   // new version never replaces the old one in the middle of someone's work.
 })
@@ -66,6 +64,23 @@ self.addEventListener('fetch', (event) => {
   // The World Clock's city time zone list: show the stored copy, and refresh it.
   if (url.origin === 'https://raw.githubusercontent.com') event.respondWith(storedThenRefresh(request))
 })
+
+/** Stores everything this build needs, downloading only what an earlier build didn't already store. */
+async function precache() {
+  const cache = await caches.open(PRECACHE)
+  const missing = [...PAGES]
+  await Promise.all(
+    [...FILES].map(async (url) => {
+      // Files under /_static/ have a hash of their content in the name, so the same name is the same file.
+      const stored = url.startsWith('/_static/') ? await caches.match(url) : undefined
+      if (stored) await cache.put(url, stored)
+      else missing.push(url)
+    })
+  )
+  // `no-cache` asks the server about every file, so a new build never stores an
+  // old one, but an unchanged file the browser still has isn't sent again.
+  await cache.addAll(missing.map((url) => new Request(url, { cache: 'no-cache' })))
+}
 
 /** Pages come from the network when it answers in time, and from storage when it doesn't. */
 async function page(request, url) {

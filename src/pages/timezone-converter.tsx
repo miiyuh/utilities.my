@@ -110,7 +110,10 @@ export default function TimezoneConverterPage() {
       const anchor = dragAnchor.current;
       if (anchor == null) return;
       const idx = columnFromClientX(e.clientX);
-      setRange({ start: Math.min(anchor, idx), end: Math.max(anchor, idx) });
+      const start = Math.min(anchor, idx);
+      const end = Math.max(anchor, idx);
+      // Most moves stay in the same hour; keeping the old range then skips a redraw of every cell.
+      setRange((prev) => (prev?.start === start && prev.end === end ? prev : { start, end }));
     };
     const onUp = () => {
       setDragging(false);

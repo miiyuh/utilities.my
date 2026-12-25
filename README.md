@@ -84,6 +84,7 @@ Then open `http://localhost:5173`.
 | `bun run dev` | Start the dev server on port 5173 |
 | `bun run build` | Typecheck, build, then prerender each route's HTML, the sitemap and the social cards, and write the offline service worker (`dist/sw.js`) |
 | `bun run preview` | Serve the production build locally |
+| `bun run check` | Check types, lint errors and tests at the same time, with short output |
 | `bun run lint` | Run oxlint, including type-aware rules |
 | `bun run test` | Run the tests with bun test |
 | `bun run typecheck` | Check types for the app and the build scripts, using [tsc-rs](https://github.com/pingdotgg/ts-rust) |

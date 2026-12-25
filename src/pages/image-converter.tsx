@@ -39,6 +39,7 @@ import { CompareSlider } from '@/components/compare-slider'
 import { StickyColumn } from '@/components/sticky-column'
 import { useToast } from '@/hooks/use-toast'
 import { useFileIntake, type FileIntake } from '@/hooks/use-file-intake'
+import { leftToConvert, requeueStale, type QueueItem } from '@/lib/batch-queue'
 import { toolAccepts } from '@/lib/tools'
 import { handoffCount } from '@/lib/file-handoff'
 import { SendTo } from '@/components/send-to'
@@ -842,17 +843,13 @@ function SingleConverter({
 // Batch
 // ---------------------------------------------------------------------------
 
-interface BatchItem {
+interface BatchItem extends QueueItem {
   id: string
   file: File
   edits: Edits
-  status: 'queued' | 'working' | 'done' | 'error'
   error?: string
-  output?: Blob
   /** The format `output` was encoded in. */
   format?: OutputFormat
-  /** The settings and edits `output` was made with. */
-  key?: string
   hasLocation?: boolean
 }
 
@@ -890,11 +887,7 @@ function BatchConverter({
   /** What a finished file depends on besides its own edits. */
   const settingsKey = JSON.stringify([settings, longEdge])
   const outputKey = (it: BatchItem) => JSON.stringify([settingsKey, it.edits])
-  // A file finished under other settings or edits counts as queued again, so the
-  // ZIP never holds a format or size the settings no longer say.
-  const items = storedItems.map((it) =>
-    it.status === 'done' && it.key !== outputKey(it) ? { ...it, status: 'queued' as const, output: undefined, key: undefined } : it
-  )
+  const items = requeueStale(storedItems, outputKey)
   const [running, setRunning] = React.useState(false)
   const [notice, setNotice] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<{ id: string; image: DecodedImage } | null>(null)
@@ -931,7 +924,7 @@ function BatchConverter({
 
   const convertAll = async () => {
     setRunning(true)
-    for (const item of items) {
+    for (const item of leftToConvert(items)) {
       patch(item.id, { status: 'working', error: undefined })
       try {
         const img = await decodeImage(item.file)
