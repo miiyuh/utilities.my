@@ -1,3 +1,10 @@
+## [5.6.4](https://github.com/miiyuh/utilities.my/compare/v5.6.3...v5.6.4) (2026-12-25)
+
+### Performance Improvements
+
+* **morse:** keep the chip list still until its letters change ([7b50ef3](https://github.com/miiyuh/utilities.my/commit/7b50ef343a1f9b56b38cacad00d648bf511d06e2))
+* **morse:** redraw only the letters that changed while typing ([1a9d2c4](https://github.com/miiyuh/utilities.my/commit/1a9d2c450de6fe50266291766a506d4ca99c9993))
+
 ## [5.6.3](https://github.com/miiyuh/utilities.my/compare/v5.6.2...v5.6.3) (2026-12-25)
 
 ### Performance Improvements
