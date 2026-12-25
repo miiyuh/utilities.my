@@ -1,6 +1,5 @@
 import { ClearButton } from '@/components/ui/clear-button';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { createRoot } from 'react-dom/client';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -12,6 +11,9 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useSearchParams } from 'react-router-dom';
 import { isLight, readQrLink } from '@/lib/link-params';
+import { suggestedName, wifiPayload } from '@/lib/qr-payload';
+import { downloadBlob } from '@/lib/image-utils';
+import { useToolSettings } from '@/hooks/use-tool-settings';
 import { Download, Gear, Upload, QrCode as QrCodeIcon, QrCode, DownloadSimple, ArrowClockwise, Info } from '@phosphor-icons/react';
 import { Sidebar, SidebarInset } from "@/components/ui/sidebar";
 import { SidebarContent } from "@/components/sidebar-content";
@@ -69,7 +71,8 @@ const isValidHexColor = (color: string): boolean => {
 
 export default function QrCodeGeneratorPage() {
   const { toast } = useToast();
-  
+  const { formatNumber } = useToolSettings();
+
   // A link can start the generator with colours and content: ?fg=, ?bg=, ?url= or ?text=.
   const [searchParams] = useSearchParams();
   const [linked] = useState(() => readQrLink(searchParams));
@@ -123,12 +126,6 @@ export default function QrCodeGeneratorPage() {
     bgTransparent ? 'transparent' : (isValidHexColor(bgColorHex) ? bgColorHex : '#FFFFFF'),
     [bgTransparent, bgColorHex]
   );
-
-  // Keep preview square size constant while adjusting inner QR size and padding
-  const previewQrSize = useMemo(() => {
-    const inner = PREVIEW_SIZE - marginSize * 2;
-    return Math.max(32, inner); // avoid collapsing if margin is large
-  }, [marginSize]);
 
   // Validation helpers and payload limits
   // The most bytes a QR code holds at each error correction level (version 40,
@@ -210,7 +207,7 @@ export default function QrCodeGeneratorPage() {
         newQrValue = `tel:${telNumber}`;
         break;
       case 'wifi':
-        newQrValue = `WIFI:T:${wifiEncryption};S:${wifiSsid};P:${wifiPassword};;`;
+        newQrValue = wifiPayload(wifiSsid, wifiPassword, wifiEncryption);
         break;
       default:
         newQrValue = '';
@@ -222,14 +219,7 @@ export default function QrCodeGeneratorPage() {
       
       // Update suggested filename based on new QR value
       if (!manualFilenameEdited) {
-        const raw = newQrValue || 'qrcode';
-        const base = raw
-          .replace(/^https?:\/\//i, '')
-          .slice(0, 50)
-          .replace(/[^a-z0-9-_]+/gi, '-')
-          .replace(/-+/g, '-')
-          .replace(/^-|-$/g, '') || 'qrcode';
-        suggestedFilenameRef.current = base.toLowerCase();
+        suggestedFilenameRef.current = suggestedName(payloadType === 'wifi' ? `wifi-${wifiSsid}` : newQrValue);
         setDownloadFilename(`${suggestedFilenameRef.current}.${outputFormat}`);
       }
     }, 300);
@@ -264,64 +254,19 @@ export default function QrCodeGeneratorPage() {
     const downloadLink = document.createElement('a');
 
     if (outputFormat === 'png') {
-        // Create a temporary container for the download-sized QR code
-        const tempContainer = document.createElement('div');
-        tempContainer.style.position = 'absolute';
-        tempContainer.style.left = '-9999px';
-        document.body.appendChild(tempContainer);
-        
-        // Create props for the high-resolution QR code
-        const downloadQrProps = {
-          value: qrValue,
-          size: qrSize, // Use actual download size for high resolution
-          fgColor: validFgColor,
-          bgColor: validBgColor,
-          level: errorCorrectionLevel,
-          marginSize,
-          imageSettings: logoSrc ? {
-            src: logoSrc,
-            height: qrSize * logoSize,
-            width: qrSize * logoSize,
-            excavate: true,
-          } : undefined,
-        };
-
-        // Cleanup function to ensure proper resource disposal
-        const cleanup = (root: ReturnType<typeof createRoot>) => {
-          root.unmount();
-          if (tempContainer.parentNode) {
-            document.body.removeChild(tempContainer);
-          }
-        };
-
-        // Render a high-resolution QRCodeCanvas at the actual download size
-        const root = createRoot(tempContainer);
-        root.render(<QRCodeCanvas {...downloadQrProps} />);
-        
-        // Canvas rendering delay - allows React to complete rendering before extraction
-        // QRCodeCanvas renders synchronously but DOM updates may be batched
-        const CANVAS_RENDER_DELAY_MS = 100;
-        
-        setTimeout(() => {
-          const highResCanvas = tempContainer.querySelector('canvas');
-          if (highResCanvas) {
-            const pngUrl = highResCanvas.toDataURL('image/png');
-            downloadLink.href = pngUrl;
-            
-            cleanup(root);
-            
-            // Complete the download
-            downloadLink.download = finalFilename;
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            toast({ title: 'QR Code Downloaded', description: `${finalFilename} has been downloaded.` });
-          } else {
-            cleanup(root);
-            toast({ title: 'Download Error', description: 'Could not render high-resolution QR code.', variant: 'destructive' });
+        const canvas = qrCanvasRef.current?.querySelector('canvas');
+        if (!canvas) {
+          toast({ title: 'Download Error', description: 'Could not find the QR code image.', variant: 'destructive' });
+          return;
+        }
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            toast({ title: 'Download Error', description: 'Could not create the PNG.', variant: 'destructive' });
             return;
           }
-        }, CANVAS_RENDER_DELAY_MS);
+          downloadBlob(blob, finalFilename);
+          toast({ title: 'QR Code Downloaded', description: `${finalFilename} has been downloaded.` });
+        }, 'image/png');
      } else if (outputFormat === 'svg') {
         if (qrSvgDownloadRef.current) {
             // SVG is already generated at the correct size (512px)
@@ -343,20 +288,16 @@ export default function QrCodeGeneratorPage() {
         toast({ title: 'Unsupported Format', description: 'Selected format is not supported for download.', variant: 'destructive' });
         return;
     }
-  }, [qrValue, outputFormat, downloadFilename, qrSize, validFgColor, validBgColor, errorCorrectionLevel, marginSize, logoSrc, logoSize, qrSvgDownloadRef, validatePayload, toast]);
+  }, [qrValue, outputFormat, downloadFilename, qrSvgDownloadRef, validatePayload, toast]);
 
   const copyPngToClipboard = useCallback(async () => {
     if (outputFormat !== 'png') {
       toast({ title: 'PNG Only', description: 'Switch to PNG to copy image.', variant: 'destructive' });
       return;
     }
-    if (!qrValue || !qrCanvasRef.current) {
+    const canvas = qrCanvasRef.current?.querySelector('canvas');
+    if (!qrValue || !canvas) {
       toast({ title: 'Nothing to Copy', description: 'Generate a QR code first.', variant: 'destructive' });
-      return;
-    }
-    const canvas = qrCanvasRef.current.querySelector('canvas');
-    if (!canvas) {
-      toast({ title: 'Copy failed', description: 'Canvas not found.', variant: 'destructive' });
       return;
     }
     try {
@@ -551,24 +492,25 @@ export default function QrCodeGeneratorPage() {
     }
   };
   
-  const commonQrProps = useMemo(() => ({
+  // The PNG preview is drawn at the chosen size and only shown at a fixed one, so
+  // copying, embedding and downloading all use this same image. The library
+  // multiplies the size by the screen's pixel ratio and drops the fraction, so
+  // the ratio is divided out here with a little to spare.
+  const pngSize = (qrSize + 0.01) / (window.devicePixelRatio || 1);
+  const pngQrProps = {
     value: qrValue,
-    size: previewQrSize,
+    size: pngSize,
+    style: { width: PREVIEW_SIZE, height: PREVIEW_SIZE, imageRendering: qrSize < PREVIEW_SIZE ? ('pixelated' as const) : undefined },
     fgColor: validFgColor,
     bgColor: validBgColor,
     level: errorCorrectionLevel,
     marginSize,
-    imageSettings: logoSrc ? {
-      src: logoSrc,
-      height: 256 * logoSize,
-      width: 256 * logoSize,
-      excavate: true,
-    } : undefined,
-  }), [qrValue, validFgColor, validBgColor, errorCorrectionLevel, marginSize, logoSrc, logoSize, previewQrSize]);
+    imageSettings: logoSrc ? { src: logoSrc, height: pngSize * logoSize, width: pngSize * logoSize, excavate: true } : undefined,
+  };
 
   const svgQrProps = useMemo(() => ({
     value: qrValue,
-    size: previewQrSize,
+    size: PREVIEW_SIZE,
     fgColor: validFgColor,
     bgColor: validBgColor,
     level: errorCorrectionLevel,
@@ -579,7 +521,7 @@ export default function QrCodeGeneratorPage() {
       width: 256 * logoSize,
       excavate: true,
     } : undefined,
-  }), [qrValue, validFgColor, validBgColor, errorCorrectionLevel, marginSize, logoSrc, logoSize, previewQrSize]);
+  }), [qrValue, validFgColor, validBgColor, errorCorrectionLevel, marginSize, logoSrc, logoSize]);
 
   const svgQrPropsDownload = useMemo(() => ({
     value: qrValue,
@@ -595,16 +537,6 @@ export default function QrCodeGeneratorPage() {
       excavate: true,
     } : undefined,
   }), [qrValue, validFgColor, validBgColor, errorCorrectionLevel, marginSize, logoSrc, logoSize]);
-
-  // Quiet zone padding for preview (simulates adjustable border size)
-  const previewQuietZoneStyle = useMemo(() => ({
-    padding: `${marginSize}px`,
-    width: `${PREVIEW_SIZE}px`,
-    height: `${PREVIEW_SIZE}px`,
-    boxSizing: 'border-box' as const, // keep total container size 1:1 including padding
-    backgroundColor: validBgColor === 'transparent' ? 'transparent' : validBgColor,
-    display: 'inline-block',
-  }), [marginSize, validBgColor]);
 
   const previewOuterStyle = useMemo(() => ({
       width: `${PREVIEW_SIZE + 32}px`,
@@ -782,17 +714,17 @@ export default function QrCodeGeneratorPage() {
 
                     {/* Border Size Section */}
                     <div className="space-y-2">
-                      <Label htmlFor="marginSize" id="marginSize-label">Border Size (Quiet Zone): {marginSize}px</Label>
+                      <Label htmlFor="marginSize" id="marginSize-label">Border (Quiet Zone): {marginSize} {marginSize === 1 ? 'square' : 'squares'}</Label>
                       <div className="flex flex-col gap-1">
                         <Slider
                           id="marginSize" aria-labelledby="marginSize-label"
                           min={0}
-                          max={64}
+                          max={16}
                           step={1}
                           value={[marginSize]}
                           onValueChange={(val) => setMarginSize(val[0])}
                         />
-                        <div className="text-xs text-muted-foreground">Adjust the border (quiet zone) around the QR code from 0 to 64 pixels.</div>
+                        <div className="text-xs text-muted-foreground">Measured in the code's own small squares. Scanners need about 4.</div>
                       </div>
                     </div>
 
@@ -856,16 +788,16 @@ export default function QrCodeGeneratorPage() {
                   <CardContent className="flex flex-col items-center space-y-4 md:space-y-5">
                     {qrValue && payloadTooLarge ? (
                       <div role="alert" className="w-full max-w-[288px] aspect-square rounded-sm flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-destructive border border-dashed border-destructive/50">
-                        Too long for a QR code at error correction {errorCorrectionLevel}. Shorten it to under {QR_CAPACITY[errorCorrectionLevel].toLocaleString()} bytes, or choose a lower error correction level.
+                        Too long for a QR code at error correction {errorCorrectionLevel}. Shorten it to under {formatNumber(QR_CAPACITY[errorCorrectionLevel], 0)} bytes, or choose a lower error correction level.
                       </div>
                     ) : qrValue ? (
                       <div style={previewOuterStyle} className={`p-4 rounded-sm inline-block border border-border ${bgTransparent? 'bg-[linear-gradient(45deg,#eee_25%,transparent_25%,transparent_75%,#eee_75%),linear-gradient(45deg,#eee_25%,transparent_25%,transparent_75%,#eee_75%)] bg-[length:12px_12px] bg-[0_0,6px_6px] dark:bg-[linear-gradient(45deg,#333_25%,transparent_25%,transparent_75%,#333_75%),linear-gradient(45deg,#333_25%,transparent_25%,transparent_75%,#333_75%)] dark:bg-[length:12px_12px] dark:bg-[0_0,6px_6px]':''} bg-background relative`}> 
                         {outputFormat === 'png' ? (
-                          <div ref={qrCanvasRef} className="relative inline-block" style={previewQuietZoneStyle}>
-                             <QRCodeCanvas {...commonQrProps} />
+                          <div ref={qrCanvasRef} className="relative inline-block" style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE }}>
+                             <QRCodeCanvas {...pngQrProps} />
                           </div>
                         ) : (
-                          <div className="relative inline-block" style={previewQuietZoneStyle}>
+                          <div className="relative inline-block" style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE }}>
                             <QRCodeSVG {...svgQrProps} ref={qrSvgRef} />
                           </div>
                         )}
