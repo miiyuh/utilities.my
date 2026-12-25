@@ -1,6 +1,6 @@
 import { MorseChips, MorseReference } from '@/components/morse-reference';
 import { ClearButton } from '@/components/ui/clear-button';
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useDeferredValue, useState, useRef, useEffect, useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -111,17 +111,20 @@ export default function MorseCodeGeneratorPage() {
   );
 
   // Per-character pairs for the output chips (letter <-> code tooltips).
+  // Deferred, so typing doesn't wait while a long message redraws its chips.
+  const chipText = useDeferredValue(inputText);
+  const chipMorse = useDeferredValue(inputMorse);
   const textPairs = useMemo<[string, string][]>(
-    () => inputText.toUpperCase().split('').map((c) => (c === ' ' ? [' ', '/'] : [c, MORSE_CODE_MAP[c] ?? ''])),
-    [inputText]
+    () => chipText.toUpperCase().split('').map((c) => (c === ' ' ? [' ', '/'] : [c, MORSE_CODE_MAP[c] ?? ''])),
+    [chipText]
   );
   const morsePairs = useMemo<[string, string][]>(() => {
-    const words = inputMorse.trim().split(/\s*\/\s*|\s{2,}/).filter(Boolean);
+    const words = chipMorse.trim().split(/\s*\/\s*|\s{2,}/).filter(Boolean);
     return words.flatMap((word, wi) => {
       const letters = word.split(' ').filter(Boolean).map((code): [string, string] => [REVERSE_MORSE_CODE_MAP[code] ?? '?', code]);
       return wi < words.length - 1 ? [...letters, [' ', '/'] as [string, string]] : letters;
     });
-  }, [inputMorse]);
+  }, [chipMorse]);
 
   const handleReferencePick = (char: string, code: string) => {
     if (activeTab === 'text-to-morse') {

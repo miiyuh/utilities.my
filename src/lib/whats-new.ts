@@ -16,6 +16,12 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-morse-long-messages',
+    date: '2026-12-25',
+    title: 'Long Morse messages',
+    items: ['Morse Code Generator: typing stays quick when your message is long.'],
+  },
+  {
     id: '2026-12-twitter-lookups-again',
     date: '2026-12-19',
     title: 'Twitter links open again',

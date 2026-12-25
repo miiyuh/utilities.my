@@ -76,6 +76,34 @@ export function MorseReference({
   )
 }
 
+/** Memoised: a long message has thousands of these, and a keystroke changes only a few. */
+const MorseChip = React.memo(function MorseChip({ char, code, show }: { char: string; code: string; show: 'code' | 'char' }) {
+  return (
+    <Hint label={show === 'code' ? char : code}>
+      <button
+        type="button"
+        className={cn(
+          'mr-1.5 inline-flex h-7 items-center rounded-md px-1.5 font-mono outline-none transition-colors duration-quick hover:bg-accent focus-visible:bg-accent',
+          !code && 'text-muted-foreground'
+        )}
+      >
+        {show === 'code' ? (
+          code ? (
+            <>
+              <MorseSymbols code={code} className="align-middle" />
+              <span className="sr-only">{char}</span>
+            </>
+          ) : (
+            char
+          )
+        ) : (
+          char
+        )}
+      </button>
+    </Hint>
+  )
+})
+
 /**
  * Read-only translation shown as chips: each letter's code with its letter in a
  * tooltip (or the other way round), so the output doubles as a lesson.
@@ -102,28 +130,7 @@ export function MorseChips({
         char === ' ' ? (
           <span key={i} className="mx-1 text-muted-foreground">/</span>
         ) : (
-          <Hint key={i} label={show === 'code' ? char : code}>
-            <button
-              type="button"
-              className={cn(
-                'mr-1.5 inline-flex h-7 items-center rounded-md px-1.5 font-mono outline-none transition-colors duration-quick hover:bg-accent focus-visible:bg-accent',
-                !code && 'text-muted-foreground'
-              )}
-            >
-              {show === 'code' ? (
-                code ? (
-                  <>
-                    <MorseSymbols code={code} className="align-middle" />
-                    <span className="sr-only">{char}</span>
-                  </>
-                ) : (
-                  char
-                )
-              ) : (
-                char
-              )}
-            </button>
-          </Hint>
+          <MorseChip key={i} char={char} code={code} show={show} />
         )
       )}
     </div>
