@@ -19,6 +19,7 @@ const files = [
   '/_static/inter-latin-abc.woff2',
   '/_static/inter-latin-abc.woff',
   '/_static/avif_enc-abc.wasm',
+  '/assets/img/screenshots/screenshot-01.png',
 ]
 
 describe('planPrecache', () => {
@@ -28,7 +29,7 @@ describe('planPrecache', () => {
     expect(plan.pages).toEqual(['/', '/image-converter'])
   })
 
-  test('stores the app, fonts, icons and data, and leaves out maps, encoders and share images', () => {
+  test('stores the app, fonts, icons and data, and leaves out maps, encoders, share images and screenshots', () => {
     expect(plan.files).toEqual([
       '/_static/index-abc.css',
       '/_static/index-abc.js',

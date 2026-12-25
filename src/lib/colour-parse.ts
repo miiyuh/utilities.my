@@ -68,7 +68,7 @@ export function parseColour(input: string): ParsedColour | null {
   const text = input.trim().toLowerCase()
   if (!text) return null
 
-  const fn = /^([a-z]+)\((.*)\)$/.exec(text)
+  const fn = /^([a-z-]+)\((.*)\)$/.exec(text)
   if (fn) {
     const [, name, body] = fn
     const a = args(body)
@@ -85,7 +85,10 @@ export function parseColour(input: string): ParsedColour | null {
       return fromRgb(oklabToSrgb(L, A, B), 'OKLab')
     }
     if ((name === 'cmyk' || name === 'device-cmyk') && a.length >= 4) {
-      const [c, m, y, k] = a.slice(0, 4).map((t) => (t.endsWith('%') ? parseFloat(t) / 100 : parseFloat(t) > 1 ? parseFloat(t) / 100 : parseFloat(t)))
+      const inks = a.slice(0, 4)
+      // Plain numbers are fractions, unless one is over 1: then they're all percentages.
+      const percent = inks.some((t) => !t.endsWith('%') && parseFloat(t) > 1)
+      const [c, m, y, k] = inks.map((t) => (t.endsWith('%') || percent ? parseFloat(t) / 100 : parseFloat(t)))
       if ([c, m, y, k].some(Number.isNaN)) return null
       return fromRgb([(1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)], 'CMYK')
     }

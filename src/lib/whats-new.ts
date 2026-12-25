@@ -36,6 +36,59 @@ export const UPDATES: Update[] = [
     ],
   },
   {
+    id: '2026-12-image-colour-fixes',
+    date: '2026-12-25',
+    title: 'Image and colour fixes',
+    items: [
+      'Image Converter and Colour Picker keep your picture, and your whole batch, when you switch tabs.',
+      'You can drag in every colour picker on a touch screen.',
+      'Image Converter: with an exact-size preset, the crop box now keeps the preset’s shape.',
+    ],
+    fixes: [
+      'Image Converter: a ZIP could lose an image when two files ended up with the same name.',
+      'Image Converter: pictures over 8,000 pixels came out stretched, and rotating with “Original” chosen cut part of the picture off.',
+      'More TIFF files open.',
+      'Colour Picker: the picked pixel is the one under the pointer, image palettes show true colours, and swap goes back to the colour you had before.',
+      'Favicon Generator: it no longer offers blank icons when nothing is typed.',
+    ],
+  },
+  {
+    id: '2026-12-qr-fixes',
+    date: '2026-12-25',
+    title: 'QR code fixes',
+    items: [
+      'The border is now measured in the code’s own squares, and the preview shows exactly what you download.',
+      'Copy PNG and HTML embed now use the size you picked.',
+    ],
+    fixes: [
+      'Wi-Fi codes now work when the name or password has a character like ; or :, and the suggested file name uses only the network name.',
+    ],
+  },
+  {
+    id: '2026-12-text-case-long-text',
+    date: '2026-12-25',
+    title: 'Long texts in Text Case',
+    items: ['Text Case Converter: typing no longer stalls when your text is very long.'],
+  },
+  {
+    id: '2026-12-batch-only-new',
+    date: '2026-12-25',
+    title: 'Faster image batches',
+    items: ['Image Converter: adding images to a finished batch now converts only the new ones.'],
+  },
+  {
+    id: '2026-12-smaller-updates',
+    date: '2026-12-25',
+    title: 'Smaller updates',
+    items: ['When a new version of the site is ready, your browser now downloads only the files that changed.'],
+  },
+  {
+    id: '2026-12-morse-long-messages',
+    date: '2026-12-25',
+    title: 'Long Morse messages',
+    items: ['Morse Code Generator: typing stays quick when your message is long.'],
+  },
+  {
     id: '2026-12-twitter-lookups-again',
     date: '2026-12-19',
     title: 'Twitter links open again',

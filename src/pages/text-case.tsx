@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { TextAa, UploadSimple } from '@phosphor-icons/react';
 import { Sidebar, SidebarInset } from '@/components/ui/sidebar';
 import { SidebarContent } from '@/components/sidebar-content';
@@ -34,7 +34,9 @@ export default function TextCaseConverterPage() {
   const [opts, setOpts] = useState<CaseOptions>({ smartTitle: true, keepAcronyms: true, tidySpaces: true });
 
   const isEmpty = text.trim() === '';
-  const results = useMemo(() => convertAll(isEmpty ? EXAMPLE : text, opts), [text, isEmpty, opts]);
+  // Thirteen conversions of a long text take a while, so typing never waits for them.
+  const source = useDeferredValue(isEmpty ? EXAMPLE : text);
+  const results = useMemo(() => convertAll(source, opts), [source, opts]);
   const words = isEmpty ? 0 : text.trim().split(/\s+/).length;
 
   const importFile = async (file: File) => setText((await file.text()).replace(/\r\n?/g, '\n'));
@@ -138,7 +140,8 @@ export default function TextCaseConverterPage() {
                           </p>
                         </div>
                         <CopyButton
-                          value={() => results.get(c.id) ?? ''}
+                          // The results can trail the text by a moment, but a copy never does.
+                          value={() => (source === text ? results : convertAll(text, opts)).get(c.id) ?? ''}
                           label=""
                           size="icon-sm"
                           variant="ghost"

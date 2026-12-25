@@ -120,12 +120,15 @@ export default function FaviconGeneratorPage() {
   const [darkImage, setDarkImage] = React.useState<{ image: ImageBitmap | HTMLImageElement; width: number; height: number; name: string } | null>(null)
   const [previews, setPreviews] = React.useState<Record<string, string>>({})
   const [building, setBuilding] = React.useState(false)
+  /** Latest image load; results from an earlier, slower one are ignored. */
+  const loadId = React.useRef(0)
 
   const font = FONT_CHOICES.find((f) => f.id === fontId) ?? FONT_CHOICES[0]
 
   const source = React.useMemo<FaviconSource | null>(() => {
-    if (kind === 'text') return { kind: 'text', text: text.trim(), font: font.css, weight, color: textColor }
-    if (kind === 'emoji') return { kind: 'emoji', emoji: emoji.trim() }
+    // Nothing typed means there is no icon yet, not a blank one.
+    if (kind === 'text') return text.trim() ? { kind: 'text', text: text.trim(), font: font.css, weight, color: textColor } : null
+    if (kind === 'emoji') return emoji.trim() ? { kind: 'emoji', emoji: emoji.trim() } : null
     return image ? { kind: 'image', image: image.image, width: image.width, height: image.height } : null
   }, [kind, text, font.css, weight, textColor, emoji, image])
 
@@ -164,10 +167,19 @@ export default function FaviconGeneratorPage() {
     }
   }, [source, style, darkSource, darkStyle])
 
+  /** The error shows on the Image tab, so that opens too. */
+  const showImageError = (message: string) => {
+    setImageError(message)
+    setKind('image')
+  }
+
   const loadImage = async (file: File | undefined) => {
     if (!file) return
+    const id = ++loadId.current
     try {
       const img = await decodeImage(file)
+      // A slower file opened earlier must not replace this one.
+      if (id !== loadId.current) return
       setImage({ ...img, image: img.source, name: file.name })
       setImageError(null)
       setKind('image')
@@ -177,7 +189,7 @@ export default function FaviconGeneratorPage() {
         setPadding(0)
       }
     } catch (e) {
-      setImageError(e instanceof Error ? e.message : 'This image could not be opened.')
+      if (id === loadId.current) showImageError(e instanceof Error ? e.message : 'This image could not be opened.')
     }
   }
 
@@ -201,7 +213,7 @@ export default function FaviconGeneratorPage() {
     handoff: '/favicon-generator',
     onFiles: (files, problems) => {
       if (files[0]) void loadImage(files[0])
-      else if (problems[0]) setImageError(problems[0])
+      else if (problems[0]) showImageError(problems[0])
     },
   })
   const { dragging: darkDragging, dropTarget: darkDropTarget, open: chooseDarkImage, inputProps: darkInputProps } = useFileIntake({
@@ -253,9 +265,13 @@ export default function FaviconGeneratorPage() {
 
   const downloadIco = async () => {
     if (!source) return
-    await fontReady(source)
-    const blobs = await Promise.all([16, 32, 48].map(async (size) => ({ size, blob: await canvasToPng(renderFavicon(size, source, style)) })))
-    downloadBlob(await buildIco(blobs), 'favicon.ico', isIOSOrSafari())
+    try {
+      await fontReady(source)
+      const blobs = await Promise.all([16, 32, 48].map(async (size) => ({ size, blob: await canvasToPng(renderFavicon(size, source, style)) })))
+      downloadBlob(await buildIco(blobs), 'favicon.ico', isIOSOrSafari())
+    } catch (e) {
+      toast({ title: 'Could not build the icon', description: e instanceof Error ? e.message : 'Unknown error', variant: 'destructive' })
+    }
   }
 
   return (
