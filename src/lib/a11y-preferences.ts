@@ -129,7 +129,8 @@ export function writeA11yPreferences(preferences: A11yPreferences) {
 export function subscribeToA11yPreferences(onChange: () => void) {
   const handleStorage = (event: StorageEvent) => {
     // Another tab changed the preferences: apply them here too.
-    if (event.key === STORAGE_KEY) applyA11yPreferences(readA11yPreferences())
+    // The key is null when that tab cleared everything.
+    if (event.key === STORAGE_KEY || event.key === null) applyA11yPreferences(readA11yPreferences())
     onChange()
   }
   window.addEventListener('storage', handleStorage)

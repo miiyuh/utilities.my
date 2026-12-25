@@ -29,7 +29,8 @@ function renderMarkdown(content: string): string {
     const raw = md.parse(content) as string;
     // Inject slug IDs into headings so the table-of-contents anchors resolve.
     const withIds = raw.replace(/<h([1-6])>([\s\S]*?)<\/h\1>/g, (_m, level, inner) => {
-      const text = inner.replace(/<[^>]+>/g, '');
+      // Without tags, and without entities like &#39;, whose digits would end up in the id.
+      const text = inner.replace(/<[^>]+>/g, '').replace(/&#?\w+;/g, '');
       return `<h${level} id="${slugify(text)}">${inner}</h${level}>`;
     });
     return DOMPurify.sanitize(withIds);

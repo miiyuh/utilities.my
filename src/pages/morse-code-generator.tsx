@@ -19,6 +19,7 @@ import { PageIntro } from '@/components/page-intro';
 import { ToolMethodology } from '@/components/tool-methodology';
 import { useFileIntake } from '@/hooks/use-file-intake';
 import { toolAccepts } from '@/lib/tools';
+import { playbackSteps, stepUnits } from '@/lib/morse-playback';
 // Morse code alphabet
 const MORSE_CODE_MAP: { [key: string]: string } = {
   'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.', 'G': '--.', 'H': '....',
@@ -41,9 +42,6 @@ Object.keys(MORSE_CODE_MAP).forEach(key => {
 // Morse code timing constants (in milliseconds)
 const DOT_DURATION = 50;
 const DASH_DURATION = DOT_DURATION * 3;
-const SYMBOL_GAP = DOT_DURATION;
-const LETTER_GAP = DOT_DURATION * 3;
-const WORD_GAP = DOT_DURATION * 7;
 
 // Convert text to Morse code
 function textToMorse(text: string): string {
@@ -181,7 +179,7 @@ export default function MorseCodeGeneratorPage() {
       if (now.audioEnabled) playBeep(length);
       if (now.visualEnabled) visualSignal(length);
     }
-    playTimeoutRef.current = setTimeout(callback, length + SYMBOL_GAP / now.speed);
+    playTimeoutRef.current = setTimeout(callback, (stepUnits(symbol) * DOT_DURATION) / now.speed);
   };
 
   /** Stops the sound and light and the next scheduled symbol. */
@@ -205,7 +203,7 @@ export default function MorseCodeGeneratorPage() {
     morseSequenceRef.current = morse;
     setStatus('playing');
 
-    const symbols = morse.replace(/\s+/g, ' ').split('');
+    const symbols = playbackSteps(morse);
     let i = startPosition;
 
     const playNext = () => {
@@ -219,19 +217,7 @@ export default function MorseCodeGeneratorPage() {
         return;
       }
 
-      const symbol = symbols[i];
-      i++;
-      const rate = settingsRef.current.speed;
-      if (symbol === ' ') {
-        // Word gap
-        playTimeoutRef.current = setTimeout(playNext, WORD_GAP / rate);
-      } else if (symbol === '/') {
-        // Letter gap
-        playTimeoutRef.current = setTimeout(playNext, LETTER_GAP / rate);
-      } else {
-        // Dot or dash
-        playSymbol(symbol, playNext);
-      }
+      playSymbol(symbols[i++], playNext);
     };
 
     playNext();
@@ -625,7 +611,7 @@ export default function MorseCodeGeneratorPage() {
               <CardContent className="space-y-2">
                 <p className="text-sm text-muted-foreground flex items-start gap-2">
                   <Translate className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  <span><strong>Text to Morse:</strong> Enter text in the input field and see the Morse code translation. Use the Play button to hear/feel/see the Morse code.</span>
+                  <span><strong>Text to Morse:</strong> Enter text in the input field and see the Morse code translation. Use the Play button to hear and see the Morse code.</span>
                 </p>
                 <p className="text-sm text-muted-foreground flex items-start gap-2">
                   <Code className="h-4 w-4 mt-0.5 flex-shrink-0" />

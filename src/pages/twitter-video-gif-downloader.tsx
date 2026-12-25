@@ -579,6 +579,9 @@ export default function TwitterVideoGifDownloaderPage() {
   const find = useCallback(async (input: string) => {
     const id = parsePostId(input);
     if (!id) {
+      // Stop a lookup still running, or its result would replace this message.
+      request.current?.abort();
+      lastId.current = null;
       setLookup({ state: 'error', message: 'That doesn’t look like a tweet link. It should look like twitter.com/name/status/123… or x.com/name/status/123…' });
       return;
     }

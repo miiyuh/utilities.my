@@ -16,6 +16,26 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-many-fixes',
+    date: '2026-12-25',
+    title: 'Lots of small fixes',
+    items: [
+      'Spin the Wheel: opening someone’s link no longer replaces your own list. You choose which one to keep.',
+      'Timezone Converter: pick hours with the keyboard. Hold Shift to pick a range.',
+      'World Clock and Timezone Converter: the buttons to move and remove a city now show on touch screens.',
+    ],
+    fixes: [
+      'Spin the Wheel: links work with commas and percent signs, and a removed winner can’t come back.',
+      'Morse Code Generator: pauses between letters and words are now the right length.',
+      'Date Difference: three days no longer shows as “2 days, 23 hours”.',
+      'Sorter: sorting a column that mixes numbers and text always gives the same order.',
+      'Unit Converter: very large answers no longer lose part of their size.',
+      'BMI Calculator: closing the share menu leaves your clipboard alone, and opening a shared link keeps your saved numbers.',
+      'World Clock: tapping a timezone on the globe keeps its time on screen.',
+      'Markdown Previewer: drag the divider on a phone, and select text in the preview.',
+    ],
+  },
+  {
     id: '2026-12-twitter-lookups-again',
     date: '2026-12-19',
     title: 'Twitter links open again',

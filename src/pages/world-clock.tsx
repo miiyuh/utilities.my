@@ -91,7 +91,7 @@ function PinnedCityRow({ tz, isHome, isDay, flag, timeLabel, dateLabel, onRemove
       <button
         aria-label={`Remove ${zoneLabel(tz)}`}
         onClick={onRemove}
-        className="text-muted-foreground/50 hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+        className="text-muted-foreground/50 hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
       >
         <X className="h-4 w-4" />
       </button>

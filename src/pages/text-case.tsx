@@ -17,6 +17,7 @@ import { CASES, convertAll, type CaseOptions } from '@/lib/text-case';
 import { cn } from '@/lib/utils';
 import { useFileIntake } from '@/hooks/use-file-intake';
 import { toolAccepts } from '@/lib/tools';
+import { useToolSettings } from '@/hooks/use-tool-settings';
 import { useToast } from '@/hooks/use-toast';
 
 const EXAMPLE = 'Nasi lemak and teh tarik for the KL office';
@@ -28,6 +29,7 @@ const OPTIONS: { key: keyof CaseOptions; label: string; hint: string }[] = [
 ];
 
 export default function TextCaseConverterPage() {
+  const { formatNumber } = useToolSettings();
   const [text, setText] = useState('');
   const [opts, setOpts] = useState<CaseOptions>({ smartTitle: true, keepAcronyms: true, tidySpaces: true });
 
@@ -89,7 +91,7 @@ export default function TextCaseConverterPage() {
                         className="min-h-[200px] resize-y text-base sm:text-sm"
                       />
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        {words.toLocaleString()} {words === 1 ? 'word' : 'words'} · {text.length.toLocaleString()} characters
+                        {formatNumber(words, 0)} {words === 1 ? 'word' : 'words'} · {formatNumber(text.length, 0)} characters
                       </p>
                     </div>
                     <fieldset className="space-y-3">

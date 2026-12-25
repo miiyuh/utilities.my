@@ -354,7 +354,7 @@ Planned with utilities.my/timezone-converter`,
                               <span className="shrink-0">GMT{gmtOffset(local)}</span>
                             </div>
                           )}
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                             <button aria-label="Move up" onClick={() => moveZone(tz, -1)} className="text-muted-foreground hover:text-foreground disabled:opacity-30" disabled={idx === 0}>
                               <CaretUp className="h-3 w-3" />
                             </button>
@@ -379,6 +379,11 @@ Planned with utilities.my/timezone-converter`,
                               onPointerDown={(e) => {
                                 e.preventDefault();
                                 startDrag(i);
+                              }}
+                              // Enter and Space arrive as a click with no pointer. Shift adds up to this hour.
+                              onClick={(e) => {
+                                if (e.detail !== 0) return;
+                                setRange(e.shiftKey && range ? { start: Math.min(range.start, i), end: Math.max(range.end, i) } : { start: i, end: i });
                               }}
                               className={cn(
                                 'flex-1 min-h-[3rem] flex flex-col items-center justify-center border-l border-l-border/50 text-xs tabular-nums transition-colors touch-none cursor-pointer',

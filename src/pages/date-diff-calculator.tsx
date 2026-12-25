@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Calendar as CalendarIcon, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { Sidebar, SidebarInset } from "@/components/ui/sidebar";
 import { SidebarContent } from "@/components/sidebar-content";
-import { format, differenceInYears, differenceInMonths, differenceInDays, differenceInHours, differenceInMinutes, differenceInSeconds, isValid, startOfDay, addYears, addMonths, addDays, addHours, addMinutes, addWeeks } from 'date-fns';
+import { format, differenceInYears, differenceInMonths, differenceInDays, differenceInHours, differenceInMinutes, differenceInSeconds, isValid, startOfDay, startOfMinute, addYears, addMonths, addDays, addHours, addMinutes, addWeeks } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -207,9 +207,10 @@ export default function DateDiffCalculatorPage() {
       return { diffResult: null, error: 'Invalid dates. Please ensure both dates are valid.' };
     }
 
-    // Effective dates (strip time if not included)
-    const effectiveStart = includeTime ? startDate : startOfDay(startDate);
-    const effectiveEnd = includeTime ? endDate : startOfDay(endDate);
+    // Compare only what the pickers show: whole minutes, or whole days without a time.
+    const shown = includeTime ? startOfMinute : startOfDay;
+    const effectiveStart = shown(startDate);
+    const effectiveEnd = shown(endDate);
 
     if (effectiveEnd < effectiveStart) {
       return { diffResult: null, error: 'Invalid range. End date must be after start date.' };

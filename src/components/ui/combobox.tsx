@@ -88,6 +88,7 @@ export function Combobox({
     >
       <div className={cn("relative w-full", className)}>
         <BaseCombobox.Input
+          aria-label={placeholder || undefined}
           id={id}
           placeholder={placeholder}
           disabled={disabled}

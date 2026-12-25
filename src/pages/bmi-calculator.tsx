@@ -6,6 +6,7 @@ import { Pulse, Ruler, Scales, Sparkle, Info, ArrowDown, Heart, TrendUp, Warning
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
+import { useReducedMotion } from '@/lib/a11y-preferences';
 import { useToolSettings } from "@/hooks/use-tool-settings";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +53,8 @@ function classifyBMI(bmi: number, standard: BmiStandard) {
 const STORAGE_KEY = "utilities.bmi-calculator";
 
 interface InitialFields {
+  /** From a shared link rather than your own saved numbers. */
+  shared: boolean;
   unitSystem: UnitSystem | null;
   standard: BmiStandard;
   heightCm: string;
@@ -107,6 +110,7 @@ function readInitialFields(): InitialFields {
       : saved.standard === "asian" ? "asian" : "who";
 
   return {
+    shared: sharedUnit !== null,
     unitSystem,
     standard,
     heightCm: pick("h", "heightCm"),
@@ -132,10 +136,16 @@ export default function BmiCalculatorPage() {
   const [heightIn, setHeightIn] = React.useState<string>(initial.heightIn);
   const [weightLb, setWeightLb] = React.useState<string>(initial.weightLb);
 
+  /** Someone else's numbers from a link, as they arrived. They aren't saved over yours unless you change them. */
+  const linkedRef = React.useRef<string | null>(null);
+  const editedRef = React.useRef(false);
   React.useEffect(() => {
-    const data = { unitSystem, standard, heightCm, weightKg, heightFt, heightIn, weightLb };
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
-  }, [unitSystem, standard, heightCm, weightKg, heightFt, heightIn, weightLb]);
+    const data = JSON.stringify({ unitSystem, standard, heightCm, weightKg, heightFt, heightIn, weightLb });
+    if (initial.shared && linkedRef.current === null && !editedRef.current) linkedRef.current = data;
+    if (data === linkedRef.current) return;
+    editedRef.current = true;
+    try { localStorage.setItem(STORAGE_KEY, data); } catch {}
+  }, [initial.shared, unitSystem, standard, heightCm, weightKg, heightFt, heightIn, weightLb]);
 
   const bmi = React.useMemo(() => {
     if (unitSystem === "metric") {
@@ -159,7 +169,8 @@ export default function BmiCalculatorPage() {
 
   const display = Number.isFinite(bmi) ? bmi : NaN;
   const rounded = Number.isFinite(display) ? Math.round(display * 10) / 10 : NaN;
-  const cls = classifyBMI(display, standard);
+  // By the number on screen, so 24.98 isn't "25.0" and healthy at once.
+  const cls = classifyBMI(rounded, standard);
 
   const heightMeters = React.useMemo(()=>{
     if (unitSystem==='metric') { const hCm=parseFloat(heightCm); return hCm>0? hCm/100: NaN; }
@@ -222,8 +233,9 @@ export default function BmiCalculatorPage() {
         await navigator.share({ title: 'BMI Result', text, url });
         toast({ title: 'Shared', description: 'BMI result shared.' });
         return;
-      } catch {
-        // user cancelled or failed - fall back to copy
+      } catch (e) {
+        // Closing the share sheet isn't a request to copy.
+        if (e instanceof DOMException && e.name === 'AbortError') return;
       }
     }
 
@@ -261,9 +273,10 @@ export default function BmiCalculatorPage() {
     return null;
   }, [unitSystem, heightCm, weightKg, heightFt, heightIn, weightLb]);
 
+  const reducedMotion = useReducedMotion();
   const lastAbnormalRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (abnormal && abnormal !== lastAbnormalRef.current) {
+    if (abnormal && abnormal !== lastAbnormalRef.current && !reducedMotion) {
       lastAbnormalRef.current = abnormal;
       import("canvas-confetti").then((mod) => {
         const confetti = (mod.default || mod) as unknown as ((opts?: { particleCount?: number; spread?: number; startVelocity?: number; scalar?: number; origin?: { x?: number; y?: number } }) => void);
@@ -273,7 +286,7 @@ export default function BmiCalculatorPage() {
       }).catch(() => {});
     }
     if (!abnormal) lastAbnormalRef.current = null;
-  }, [abnormal]);
+  }, [abnormal, reducedMotion]);
 
   return (
     <>
