@@ -16,6 +16,12 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-text-case-long-text',
+    date: '2026-12-25',
+    title: 'Long texts in Text Case',
+    items: ['Text Case Converter: typing no longer stalls when your text is very long.'],
+  },
+  {
     id: '2026-12-batch-only-new',
     date: '2026-12-25',
     title: 'Faster image batches',
